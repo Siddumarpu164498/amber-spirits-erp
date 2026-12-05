@@ -1,15 +1,19 @@
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, Sparkles, X } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { portalByCode, SIGN_IN_PORTAL_CODES } from '@/config/portals'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
 import { cn } from '@/lib/format'
+import { forgetLastLogin, readLastLogin } from '@/lib/lastLogin'
 import { authService } from '@/services/auth.service'
 import { AuthShell } from './AuthShell'
 
 export function PortalSelectPage() {
   const { data: portals, loading, error, reload } = useAsync(() => authService.portals(), [])
+  const [last, setLast] = useState(readLastLogin)
+  const lastTheme = last ? portalByCode(SIGN_IN_PORTAL_CODES.find((code) => portalByCode(code)?.slug === last.portalSlug) ?? '') : null
 
   return (
     <AuthShell
@@ -29,7 +33,37 @@ export function PortalSelectPage() {
       <h2 className="font-display text-3xl font-bold text-white">Welcome back</h2>
       <p className="mt-2 text-sm text-white/55">Choose your sign-in portal to continue.</p>
 
-      <div className="mt-8 space-y-2.5">
+      {last && lastTheme && (
+        <div className="mt-6 flex items-center gap-2">
+          <Link
+            to={`/login/${lastTheme.slug}`}
+            className="group flex flex-1 items-center gap-4 rounded-2xl border border-gold-400/40 bg-gold-400/10 p-3.5 transition hover:bg-gold-400/15"
+          >
+            <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br shadow-md', lastTheme.chip)}>
+              <lastTheme.icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-white">Continue as {last.identifier}</span>
+              <span className="block truncate text-xs text-white/60">{lastTheme.label} portal</span>
+            </span>
+            <ArrowRight className="size-4 text-gold-300 transition group-hover:translate-x-0.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              forgetLastLogin()
+              setLast(null)
+            }}
+            className="rounded-xl p-2.5 text-white/40 transition hover:bg-white/10 hover:text-white"
+            aria-label="Not you? Forget this account on this device"
+            title="Not you? Forget this account"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="mt-6 space-y-2.5">
         {loading &&
           Array.from({ length: 5 }).map((_, index) => (
             <Skeleton key={index} className="h-[68px] rounded-2xl bg-white/10" />

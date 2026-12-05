@@ -14,6 +14,7 @@ import { financeMaterialsService } from '@/services/finance-materials.service'
 import type { MaterialStockLine, MaterialStockPeriod } from '@/types/finance-materials'
 import { AHW_DEFAULT_PERIOD, AHW_GROUP_ORDER, AHW_STOCK_TEMPLATE, ahwGroupKey } from './ahwStockTemplate'
 import { seedAhwStockForPeriod } from './ahwStockSeed'
+import { sanitize } from '@/lib/inputRules'
 import {
   EXCEL_BORDER,
   EXCEL_GROUP_END,
@@ -411,6 +412,7 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
                                 className={`${inputCls} text-center`}
                                 defaultValue={prodRaw}
                                 inputMode="decimal"
+                                onInput={(e) => { e.currentTarget.value = sanitize('decimal', e.currentTarget.value) }}
                                 onBlur={(e) => void setGroupProduction(group, e.target.value)}
                               />
                             )}
@@ -426,7 +428,7 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
                               {wastageCell}
                             </span>
                           ) : (
-                            <input className={inputCls} value={d.wastage_pct} inputMode="decimal" onChange={(e) => patch(line.id, 'wastage_pct', e.target.value)} />
+                            <input className={inputCls} value={d.wastage_pct} inputMode="decimal" onChange={(e) => patch(line.id, 'wastage_pct', sanitize('decimal', e.target.value))} />
                           )}
                         </td>
                         <NumCell readOnly={ro} value={d.closing_stock} inputCls={inputCls} onChange={(v) => patch(line.id, 'closing_stock', v)} />
@@ -494,7 +496,7 @@ function NumCell({
       {readOnly ? (
         <span className={`block px-0.5 text-right tabular-nums ${bold ? 'font-semibold' : ''}`}>{displayNum(value, true) || ''}</span>
       ) : (
-        <input className={inputCls} value={value} inputMode="decimal" onChange={(e) => onChange(e.target.value)} />
+        <input className={inputCls} value={value} inputMode="decimal" onChange={(e) => onChange(sanitize('decimal', e.target.value))} />
       )}
     </td>
   )

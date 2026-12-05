@@ -36,6 +36,39 @@ export const passwordSchema = z
   .regex(/[A-Za-z]/, 'Password must contain a letter')
   .regex(/[0-9]/, 'Password must contain a number');
 
+// ---------------------------------------------------------------------------
+// Shared field rules — the web app enforces the same rules while typing
+// (apps/web/src/lib/inputRules.ts); these are the authoritative checks.
+// ---------------------------------------------------------------------------
+
+/** Phone numbers: digits with optional leading +, spaces, hyphens or brackets; 7–15 digits. */
+export const phoneSchema = (message = 'Enter a valid phone number (digits only)') =>
+  z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (!/^\+?[0-9\s()-]+$/.test(value)) return false;
+      const digits = value.replace(/\D/g, '').length;
+      return digits >= 7 && digits <= 15;
+    }, message);
+
+/** Optional phone: empty string becomes null. */
+export const optionalPhone = (message?: string) =>
+  z.preprocess((v) => (v === '' || v === undefined ? null : v), phoneSchema(message).nullable().optional());
+
+/** People's names: letters (any alphabet), spaces, dots, apostrophes and hyphens — no digits. */
+export const personName = (label = 'Name', max = 150) =>
+  z
+    .string()
+    .trim()
+    .min(2, `${label} is required`)
+    .max(max)
+    .regex(/^[\p{L}\p{M}\s.'-]+$/u, `${label} can only contain letters, spaces, dots, apostrophes or hyphens`);
+
+/** Optional person name: empty string becomes null. */
+export const optionalPersonName = (label = 'Name', max = 150) =>
+  z.preprocess((v) => (v === '' || v === undefined ? null : v), personName(label, max).nullable().optional());
+
 /**
  * Screens page through 20–100 rows, but exports and full statements (e.g. the material stock
  * statement, "Export all" buttons) fetch everything in one request, so the cap is the export size.

@@ -54,9 +54,16 @@ export const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase())
     .join('')
 
-export function percentChange(current: number, previous: number) {
-  if (!previous) return null
-  return ((current - previous) / previous) * 100
+/**
+ * Percentage change, or null when it cannot be expressed (no previous value).
+ * Amounts can arrive as numeric strings from PostgreSQL ("0.00"), so they are converted first.
+ */
+export function percentChange(current: number | string, previous: number | string) {
+  const now = Number(current)
+  const before = Number(previous)
+  if (!Number.isFinite(now) || !Number.isFinite(before) || before === 0) return null
+  const change = ((now - before) / before) * 100
+  return Number.isFinite(change) ? change : null
 }
 
 export function describeDevice(userAgent: string | null) {

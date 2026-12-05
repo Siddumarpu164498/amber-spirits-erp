@@ -5,7 +5,7 @@ import { pool, query, queryOne, rawQuery, withTransaction, type Queryable } from
 import { canAccessBranch, resolveBranchFilter } from '../../lib/branchScope.js';
 import { hashPassword } from '../../lib/crypto.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
-import { nullableText, paginate, paginationSchema, parse, passwordSchema, uuidParam } from '../../lib/validation.js';
+import { optionalPhone, paginate, paginationSchema, parse, passwordSchema, personName, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { hasPermission, loadPermissions } from '../../services/access.service.js';
 import { logActivity } from '../../services/activity.service.js';
@@ -128,10 +128,10 @@ router.get('/', requirePermission('users.view'), async (req, res) => {
 });
 
 const createSchema = z.object({
-  full_name: z.string().trim().min(2, 'Full name is required').max(120),
+  full_name: personName('Full name', 120),
   email: z.email('Enter a valid email').max(254),
   username: z.string().trim().regex(/^[a-zA-Z0-9._-]{3,40}$/, 'Use 3-40 letters, digits, dots, dashes or underscores'),
-  phone: nullableText(30),
+  phone: optionalPhone(),
   role_id: z.guid('Select a role'),
   branch_ids: z.array(z.guid()).max(100).default([]),
   password: passwordSchema,

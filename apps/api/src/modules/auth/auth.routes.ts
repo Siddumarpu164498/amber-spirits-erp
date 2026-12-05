@@ -13,7 +13,7 @@ import {
 } from '../../lib/crypto.js';
 import { AppError, badRequest, forbidden, notFound, unauthorized } from '../../lib/errors.js';
 import { clientIp, userAgent } from '../../lib/request.js';
-import { nullableText, paginate, paginationSchema, parse, passwordSchema, uuidParam } from '../../lib/validation.js';
+import { optionalPhone, paginate, paginationSchema, parse, passwordSchema, uuidParam } from '../../lib/validation.js';
 import { authenticate, getAuth } from '../../middleware/auth.js';
 import { loadAuthContextBySessionHash, serializeAuth } from '../../services/access.service.js';
 import { logActivity } from '../../services/activity.service.js';
@@ -166,9 +166,13 @@ router.post('/login', loginLimiter, async (req, res) => {
 
   if (user.role_code !== portal) {
     await recordLogin(req, { userId: user.id, identifier, portal, success: false, reason: 'wrong_portal' });
-    throw forbidden(
+    // The password was already verified above, so naming the correct portal reveals nothing new
+    // and lets the sign-in screen offer a one-click switch.
+    throw new AppError(
+      403,
       `This account belongs to the ${user.role_name} portal. Please sign in from the correct portal.`,
       'WRONG_PORTAL',
+      { portal: user.role_code },
     );
   }
 
@@ -207,13 +211,22 @@ router.post('/login', loginLimiter, async (req, res) => {
   res.json({ data: serializeAuth(auth) });
 });
 
-const forgotSchema = z.object({ email: z.email('Enter a valid email address').max(254) });
+// Accepts email or username (users sign in with usernames); `email` is kept for older clients.
+const forgotSchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(254).optional(),
+    email: z.string().trim().min(1).max(254).optional(),
+  })
+  .transform((value) => value.identifier ?? value.email ?? '')
+  .refine((value) => value.length > 0, { message: 'Enter your email or username' });
 
 router.post('/forgot-password', recoveryLimiter, async (req, res) => {
-  const { email } = parse(forgotSchema, req.body);
+  const identifier = parse(forgotSchema, req.body);
   const user = await queryOne<{ id: string; full_name: string; email: string }>(
-    `select id, full_name, email from users where lower(email) = lower($1) and is_active`,
-    [email],
+    `select id, full_name, email from users
+      where (lower(email) = lower($1) or lower(username) = lower($1)) and is_active
+      limit 1`,
+    [identifier],
   );
 
   if (user) {
@@ -230,16 +243,18 @@ router.post('/forgot-password', recoveryLimiter, async (req, res) => {
       );
     });
     const resetUrl = `${primaryClientOrigin}/reset-password?token=${encodeURIComponent(token)}`;
-    try {
-      await sendPasswordResetEmail(user.email, user.full_name, resetUrl);
-    } catch (error) {
-      console.error('Failed to send password reset email', error);
-    }
+    // Sent in the background: a slow mail server must not delay the response, and equal response
+    // times avoid revealing which accounts exist.
+    void sendPasswordResetEmail(user.email, user.full_name, resetUrl).catch((error) => {
+      console.error(`[mail] Password reset email to user ${user.id} failed:`, error instanceof Error ? error.message : error);
+    });
     await logActivity(req, { userId: user.id, action: 'auth.password_reset_requested', entityType: 'user', entityId: user.id });
   }
 
   // Same response whether or not the account exists, to prevent account enumeration.
-  res.json({ data: { message: 'If an account exists for that email, a password reset link has been sent.' } });
+  res.json({
+    data: { message: 'If an account matches, a password reset link has been sent to its email address.' },
+  });
 });
 
 const resetSchema = z.object({
@@ -348,7 +363,7 @@ const active = authenticate();
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(2, 'Name is too short').max(120),
-  phone: nullableText(30),
+  phone: optionalPhone(),
 });
 
 router.patch('/profile', active, async (req, res) => {

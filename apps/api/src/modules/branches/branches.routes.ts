@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
-import { nullableText, parse, uuidParam } from '../../lib/validation.js';
+import { nullableText, parse, phoneSchema, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
@@ -30,7 +30,7 @@ const branchSchema = z.object({
   city: nullableText(100),
   state: nullableText(100),
   postal_code: nullableText(20),
-  phone: z.string().trim().regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a valid contact number'),
+  phone: phoneSchema('Enter a valid contact number (digits only)'),
   email: z.preprocess((v) => (v === '' ? null : v), z.email('Enter a valid email').max(254).nullable().optional()),
   license_number: nullableText(100),
   manager_user_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),

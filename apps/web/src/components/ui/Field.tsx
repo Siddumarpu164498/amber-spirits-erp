@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { cn } from '@/lib/format'
+import { isAllowedChar, resolveKind, sanitize, type InputKind } from '@/lib/inputRules'
 
 interface FieldWrapperProps {
   id: string
@@ -48,14 +49,20 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon?: ReactNode
   trailing?: ReactNode
   wrapperClassName?: string
+  /**
+   * Typing rule. Inferred when omitted: type="number" → number, type="tel" or a phone label → phone,
+   * "Full name"/"Contact person" labels → person (no digits). See lib/inputRules.ts.
+   */
+  kind?: InputKind
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, error, hint, icon, trailing, wrapperClassName, className, id, required, ...props },
+  { label, error, hint, icon, trailing, wrapperClassName, className, id, required, kind: kindProp, ...rawProps },
   ref,
 ) {
   const generated = useId()
   const inputId = id ?? generated
+  const props = applyInputRules(resolveKind(kindProp, rawProps.type, label, rawProps.inputMode), rawProps)
   return (
     <FieldWrapper id={inputId} label={label} error={error} hint={hint} required={required} className={wrapperClassName}>
       <div className="relative">
@@ -78,6 +85,63 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     </FieldWrapper>
   )
 })
+
+const NUMBER_BLOCKED_KEYS = new Set(['e', 'E', '+'])
+
+/** Adds the typing rules for a kind on top of the field's own handlers. */
+function applyInputRules(kind: InputKind, props: InputHTMLAttributes<HTMLInputElement>): InputHTMLAttributes<HTMLInputElement> {
+  if (kind === 'text') return props
+  const allowNegative = !(props.min !== undefined && props.min !== '' && Number(props.min) >= 0)
+  const isNativeNumber = props.type === 'number'
+
+  return {
+    inputMode: kind === 'phone' ? 'tel' : kind === 'person' ? undefined : 'decimal',
+    autoComplete: kind === 'phone' ? 'tel' : kind === 'person' ? 'name' : props.autoComplete,
+    ...props,
+    onKeyDown: (event) => {
+      if (isNativeNumber && (NUMBER_BLOCKED_KEYS.has(event.key) || (event.key === '-' && !allowNegative))) {
+        event.preventDefault()
+      }
+      props.onKeyDown?.(event)
+    },
+    onBeforeInput: (event) => {
+      const data = (event.nativeEvent as InputEvent).data
+      if (!isNativeNumber && data && !Array.from(data).every((ch) => isAllowedChar(kind, ch, allowNegative))) {
+        event.preventDefault()
+      }
+      props.onBeforeInput?.(event)
+    },
+    onChange: (event) => {
+      // Fallback for paste, autofill and mobile keyboards that bypass the per-key checks.
+      if (!isNativeNumber) {
+        const clean = sanitize(kind, event.target.value, allowNegative)
+        if (clean !== event.target.value) event.target.value = clean
+      }
+      props.onChange?.(event)
+    },
+    onPaste: (event) => {
+      if (isNativeNumber) {
+        const text = event.clipboardData.getData('text')
+        if (text && !/^-?\d*\.?\d*$/.test(text.trim().replace(/,/g, ''))) event.preventDefault()
+      }
+      props.onPaste?.(event)
+    },
+    onWheel: (event) => {
+      // Scrolling the page over a focused number field must not silently change its value.
+      if (isNativeNumber && document.activeElement === event.currentTarget) event.currentTarget.blur()
+      props.onWheel?.(event)
+    },
+    onFocus: (event) => {
+      // Typing replaces the current value (e.g. a default 0) instead of appending to it.
+      // Deferred: a mouse click that focused the field would otherwise clear the selection again.
+      if (isNativeNumber) {
+        const field = event.currentTarget
+        requestAnimationFrame(() => field.select())
+      }
+      props.onFocus?.(event)
+    },
+  }
+}
 
 export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type' | 'trailing'>>(
   function PasswordInput(props, ref) {

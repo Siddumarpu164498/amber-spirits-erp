@@ -27,6 +27,7 @@ import {
   CS_TABLE,
 } from './costSheetGridTheme'
 import { COST_SHEET_ROWS, WORKBOOK_SIZE_CODES, type CostSheetRowDef } from './costSheetTemplate'
+import { sanitize } from '@/lib/inputRules'
 
 type CellKey = `${string}_${string}`
 
@@ -346,7 +347,7 @@ function CostSheetGridLoaded({
                                     className={CS_INPUT}
                                     inputMode="decimal"
                                     value={cell.qty}
-                                    onChange={(e) => patchCell(row, size, 'qty', e.target.value)}
+                                    onChange={(e) => patchCell(row, size, 'qty', sanitize('decimal', e.target.value))}
                                   />
                                 )}
                               </td>
@@ -360,7 +361,7 @@ function CostSheetGridLoaded({
                                     className={CS_INPUT}
                                     inputMode="decimal"
                                     value={cell.rate}
-                                    onChange={(e) => patchCell(row, size, 'rate', e.target.value)}
+                                    onChange={(e) => patchCell(row, size, 'rate', sanitize('decimal', e.target.value))}
                                   />
                                 )}
                               </td>
@@ -376,7 +377,7 @@ function CostSheetGridLoaded({
                                 className={CS_INPUT}
                                 inputMode="decimal"
                                 value={cell.value}
-                                onChange={(e) => patchCell(row, size, 'value', e.target.value)}
+                                onChange={(e) => patchCell(row, size, 'value', sanitize('decimal', e.target.value))}
                               />
                             )}
                           </td>

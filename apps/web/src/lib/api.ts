@@ -1,17 +1,27 @@
-import axios, { AxiosError } from 'axios'
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: Record<string, string>
+  /** Extra data from the server, e.g. `{ portal }` for WRONG_PORTAL. */
+  readonly details: unknown
 
-  constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
+  constructor(status: number, code: string, message: string, fields: Record<string, string> = {}, details?: unknown) {
     super(message)
     this.status = status
     this.code = code
     this.fields = fields
+    this.details = details
   }
 }
+
+/**
+ * A sleeping or redeploying server answers slowly or not at all for up to a minute.
+ * Read-only requests are retried with growing pauses instead of failing straight away.
+ */
+const RETRY_DELAYS_MS = [2_000, 5_000, 10_000]
+type RetryConfig = InternalAxiosRequestConfig & { __retry?: number }
 
 export const AUTH_EXPIRED_EVENT = 'wsm:auth-expired'
 export const PASSWORD_CHANGE_EVENT = 'wsm:password-change-required'
@@ -29,13 +39,27 @@ interface ErrorBody {
 
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ErrorBody>) => {
-    if (!error.response) {
-      return Promise.reject(
-        new ApiError(0, 'NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.'),
-      )
+  async (error: AxiosError<ErrorBody>) => {
+    if (!error.response || error.response.status === 502 || error.response.status === 503) {
+      const config = error.config as RetryConfig | undefined
+      const attempt = config?.__retry ?? 0
+      const safeToRetry = config && (config.method ?? 'get').toLowerCase() === 'get'
+      if (safeToRetry && attempt < RETRY_DELAYS_MS.length) {
+        config.__retry = attempt + 1
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]))
+        return api.request(config)
+      }
+      if (!error.response) {
+        return Promise.reject(
+          new ApiError(
+            0,
+            'NETWORK_ERROR',
+            'The server is not responding. It may be starting up — please wait a moment and try again.',
+          ),
+        )
+      }
     }
-    const { status, data } = error.response
+    const { status, data } = error.response!
     const code = data?.error?.code ?? 'ERROR'
     const message = data?.error?.message ?? 'Request failed'
     const details = data?.error?.details
@@ -51,7 +75,7 @@ api.interceptors.response.use(
     if (status === 403 && code === 'PASSWORD_CHANGE_REQUIRED') {
       window.dispatchEvent(new Event(PASSWORD_CHANGE_EVENT))
     }
-    return Promise.reject(new ApiError(status, code, message, fields))
+    return Promise.reject(new ApiError(status, code, message, fields, details))
   },
 )
 

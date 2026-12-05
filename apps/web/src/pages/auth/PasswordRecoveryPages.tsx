@@ -7,6 +7,7 @@ import { Input, PasswordInput } from '@/components/ui/Field'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { ApiError, errorMessage } from '@/lib/api'
+import { readLastLogin } from '@/lib/lastLogin'
 import { authService } from '@/services/auth.service'
 import { AuthShell, isStrongEnough, PasswordStrength } from './AuthShell'
 
@@ -16,18 +17,19 @@ const RECOVERY_COPY = {
 }
 
 export function ForgotPasswordPage() {
-  const [email, setEmail] = useState('')
+  // Pre-filled with the username last used on this device.
+  const [identifier, setIdentifier] = useState(() => readLastLogin()?.identifier ?? '')
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Enter a valid email address')
+    if (!identifier.trim()) return setError('Enter your email or username')
     setError(null)
     setSubmitting(true)
     try {
-      const result = await authService.forgotPassword(email.trim())
+      const result = await authService.forgotPassword(identifier.trim())
       setSent(result.message)
     } catch (err) {
       setError(errorMessage(err))
@@ -51,16 +53,15 @@ export function ForgotPasswordPage() {
       ) : (
         <>
           <h2 className="font-display text-3xl font-bold text-white">Forgot password</h2>
-          <p className="mt-2 text-sm text-white/55">Enter your account email and we’ll send a reset link.</p>
+          <p className="mt-2 text-sm text-white/55">Enter your email or username and we’ll email you a reset link.</p>
           <form onSubmit={submit} className="mt-8 space-y-5" noValidate>
             <Input
-              label="Email address"
-              type="email"
+              label="Email or username"
               icon={<Mail />}
               autoFocus
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="username"
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
               error={error ?? undefined}
             />
             <Button

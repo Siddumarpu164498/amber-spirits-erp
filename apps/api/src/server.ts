@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { endPool } from './db/pool.js';
 import { startAlertScanner, stopAlertScanner } from './services/alerts.service.js';
+import { checkMailConnection } from './services/mail.service.js';
 import { startWebsiteSync, stopWebsiteSync } from './services/website.service.js';
 
 const app = createApp();
@@ -10,6 +11,7 @@ const server = app.listen(env.PORT, () => {
   console.info(`Amber Spirits API listening on port ${env.PORT} (${env.NODE_ENV})`);
   startAlertScanner();
   startWebsiteSync();
+  void checkMailConnection();
 });
 
 let shuttingDown = false;

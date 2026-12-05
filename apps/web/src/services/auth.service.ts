@@ -8,7 +8,7 @@ export const authService = {
   logout: () => send<{ message: string }>('post', '/auth/logout'),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
     send<{ message: string }>('post', '/auth/change-password', body),
-  forgotPassword: (email: string) => send<{ message: string }>('post', '/auth/forgot-password', { email }),
+  forgotPassword: (identifier: string) => send<{ message: string }>('post', '/auth/forgot-password', { identifier }),
   resetPassword: (body: { token: string; newPassword: string }) =>
     send<{ message: string }>('post', '/auth/reset-password', body),
   updateProfile: (body: { fullName: string; phone: string | null }) => send<AuthSession>('patch', '/auth/profile', body),

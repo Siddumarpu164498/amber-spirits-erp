@@ -5,7 +5,7 @@ import { env, isProduction } from '../../config/env.js';
 import { query, queryOne } from '../../db/pool.js';
 import { AppError, notFound } from '../../lib/errors.js';
 import { clientIp, userAgent } from '../../lib/request.js';
-import { parse, uuidParam } from '../../lib/validation.js';
+import { parse, phoneSchema, uuidParam } from '../../lib/validation.js';
 import { getCompanyProfile } from '../../services/settings.service.js';
 import {
   AGE_COOKIE,
@@ -346,7 +346,7 @@ const enquirySchema = z
   .object({
     name: z.string().trim().min(2, 'Enter your name').max(120),
     email: z.email('Enter a valid email').max(254).optional().or(z.literal('').transform(() => undefined)),
-    phone: z.string().trim().regex(/^[+0-9 ()-]{7,20}$/, 'Enter a valid phone number').optional().or(z.literal('').transform(() => undefined)),
+    phone: phoneSchema().optional().or(z.literal('').transform(() => undefined)),
     subject: z.string().trim().max(150).optional(),
     message: z.string().trim().min(10, 'Please write at least 10 characters').max(3000),
     branch_id: z.guid().optional().or(z.literal('').transform(() => undefined)),
