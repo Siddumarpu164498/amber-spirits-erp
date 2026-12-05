@@ -38,6 +38,7 @@ data/**
 
 # Local analysis notes (may contain credentials)
 PROJECT_ANALYSIS.md
+CREDENTIALS.md
 
 # ---------------------------------------------------------------
 # Logs, OS & editor files
