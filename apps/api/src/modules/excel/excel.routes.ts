@@ -106,7 +106,7 @@ async function loadImport(auth: Auth, id: string) {
 
 const previewSchema = z.object({
   import_type: z.enum(IMPORT_TYPES, 'Choose what the file contains'),
-  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.guid().nullable().optional()),
   sheet_name: z.string().trim().max(100).optional(),
 });
 

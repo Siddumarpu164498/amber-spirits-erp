@@ -179,7 +179,7 @@ router.get('/categories', async (req, res) => {
 
 const catalogueQuery = z.object({
   search: z.string().trim().max(100).optional(),
-  category_id: z.uuid().optional(),
+  category_id: z.guid().optional(),
   product_type: z.enum(PRODUCT_TYPES).optional(),
   featured: z.enum(['true', 'false']).optional(),
   sort: z.enum(['featured', 'name', 'price_asc', 'price_desc', 'newest']).default('featured'),
@@ -349,7 +349,7 @@ const enquirySchema = z
     phone: z.string().trim().regex(/^[+0-9 ()-]{7,20}$/, 'Enter a valid phone number').optional().or(z.literal('').transform(() => undefined)),
     subject: z.string().trim().max(150).optional(),
     message: z.string().trim().min(10, 'Please write at least 10 characters').max(3000),
-    branch_id: z.uuid().optional().or(z.literal('').transform(() => undefined)),
+    branch_id: z.guid().optional().or(z.literal('').transform(() => undefined)),
     website: z.string().max(0, 'Invalid submission').optional(),
   })
   .refine((value) => value.email || value.phone, { message: 'Give an email or phone number so we can reply', path: ['email'] });

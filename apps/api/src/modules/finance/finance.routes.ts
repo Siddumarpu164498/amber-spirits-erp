@@ -63,7 +63,7 @@ router.get('/profit-loss', requireAnyPermission('profit_loss.view', 'finance.vie
 // ---------------------------------------------------------------------
 
 const incomeSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   category: z.string().trim().min(2, 'Enter a category').max(60),
   description: z.string().trim().min(3, 'Describe the income').max(500),
   amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),

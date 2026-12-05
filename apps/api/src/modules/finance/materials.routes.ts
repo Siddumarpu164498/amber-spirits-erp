@@ -14,9 +14,9 @@ const router = Router();
 const UNCONFIRMED_WARN = 'Stored as entered. Automatic totals are disabled until business rules are confirmed.';
 
 const lineSchema = z.object({
-  period_id: z.uuid(),
+  period_id: z.guid(),
   material_name: z.string().trim().min(1).max(255),
-  category_id: z.uuid().optional().nullable(),
+  category_id: z.guid().optional().nullable(),
   brand: nullableText(120),
   bottle_size_ml: z.coerce.number().int().min(0).max(10_000).optional().nullable(),
   uom: z.string().trim().max(40).default('Nos'),
@@ -42,8 +42,8 @@ const lineSchema = z.object({
 });
 
 const periodSchema = z.object({
-  unit_id: z.uuid().optional().nullable(),
-  branch_id: z.uuid().optional().nullable(),
+  unit_id: z.guid().optional().nullable(),
+  branch_id: z.guid().optional().nullable(),
   brand_section: nullableText(160),
   period_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   period_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -94,7 +94,7 @@ router.get('/dashboard', requirePermission('materials.view'), async (_req, res) 
 router.get('/periods', requirePermission('materials.view'), async (req, res) => {
   const filters = parse(
     paginationSchema.extend({
-      unit_id: z.uuid().optional(),
+      unit_id: z.guid().optional(),
       status: z.enum(['draft', 'final', 'locked', 'approved']).optional(),
       search: z.string().trim().max(120).optional(),
     }),
@@ -140,9 +140,9 @@ router.post('/periods', requirePermission('materials.create'), async (req, res) 
 router.get('/lines', requirePermission('materials.view'), async (req, res) => {
   const filters = parse(
     paginationSchema.extend({
-      period_id: z.uuid().optional(),
+      period_id: z.guid().optional(),
       search: z.string().trim().max(120).optional(),
-      category_id: z.uuid().optional(),
+      category_id: z.guid().optional(),
     }),
     req.query,
   );

@@ -13,7 +13,7 @@ const USER_IN_SCOPE = `($1::uuid[] is null or exists (
 
 const loginSchema = paginationSchema.extend({
   branch_id: z.string().optional(),
-  user_id: z.uuid().optional(),
+  user_id: z.guid().optional(),
   success: z.enum(['true', 'false']).optional(),
   search: z.string().trim().max(100).optional(),
 });
@@ -54,7 +54,7 @@ router.get('/login-history', requirePermission('audit.view'), async (req, res) =
 
 const activitySchema = paginationSchema.extend({
   branch_id: z.string().optional(),
-  user_id: z.uuid().optional(),
+  user_id: z.guid().optional(),
   entity_type: z.string().trim().max(50).optional(),
   search: z.string().trim().max(100).optional(),
 });

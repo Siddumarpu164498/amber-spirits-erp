@@ -41,7 +41,7 @@ export const pageSchemas: Record<PageKey, z.ZodType> = {
     intro_title: text(150),
     intro_body: text(3000),
     highlights: z.array(block).max(6).default([]),
-    featured_category_ids: z.array(z.uuid()).max(8).default([]),
+    featured_category_ids: z.array(z.guid()).max(8).default([]),
     show_featured_products: z.boolean().default(true),
   }),
   about: z.object({

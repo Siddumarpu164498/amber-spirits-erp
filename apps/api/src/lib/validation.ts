@@ -27,7 +27,7 @@ export const nullableText = (max = 500) =>
     z.string().trim().max(max).nullable().optional(),
   );
 
-export const uuidParam = z.uuid('Invalid identifier');
+export const uuidParam = z.guid('Invalid identifier');
 
 export const passwordSchema = z
   .string()

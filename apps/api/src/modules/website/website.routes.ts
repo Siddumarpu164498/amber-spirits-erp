@@ -202,7 +202,7 @@ router.post('/content/:key/restore', requirePermission('website.update'), async 
   const auth = getAuth(req);
   assertPublisher(auth);
   const key = parse(pageKey, req.params.key);
-  const { publication_id } = parse(z.object({ publication_id: z.uuid() }), req.body);
+  const { publication_id } = parse(z.object({ publication_id: z.guid() }), req.body);
   const entry = await queryOne<{ snapshot: unknown; version: number | null }>(
     `select snapshot, version from website_publications where id = $1 and entity_type = 'page' and entity_key = $2 and snapshot is not null`,
     [publication_id, key],
@@ -269,7 +269,7 @@ const announcementSchema = z.object({
   body: nullableText(2000),
   image_url: z.preprocess((v) => (v === '' ? null : v), safeUrl.nullable().optional()),
   link_url: z.preprocess((v) => (v === '' ? null : v), safeUrl.nullable().optional()),
-  branch_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   starts_on: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   ends_on: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   sort_order: z.coerce.number().int().min(0).max(1000).default(0),
@@ -380,7 +380,7 @@ router.delete('/announcements/:id', requirePermission('website.delete'), async (
 
 const productListQuery = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),
-  category_id: z.uuid().optional(),
+  category_id: z.guid().optional(),
   visibility: z.enum(['published', 'unpublished', 'restricted', 'hidden_type', 'inactive']).optional(),
 });
 
@@ -494,7 +494,7 @@ router.put('/products/:id', requirePermission('website.update'), async (req, res
 router.post('/products/bulk', requirePermission('website.update'), async (req, res) => {
   const auth = getAuth(req);
   assertPublisher(auth);
-  const body = parse(z.object({ product_ids: z.array(z.uuid()).min(1).max(500), action: z.enum(['publish', 'unpublish', 'feature', 'unfeature']) }), req.body);
+  const body = parse(z.object({ product_ids: z.array(z.guid()).min(1).max(500), action: z.enum(['publish', 'unpublish', 'feature', 'unfeature']) }), req.body);
   const results: { id: string; ok: boolean; message?: string }[] = [];
   for (const id of body.product_ids) {
     try {

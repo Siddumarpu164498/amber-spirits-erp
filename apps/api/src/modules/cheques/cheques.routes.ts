@@ -87,7 +87,7 @@ router.get('/:id', requirePermission('cheques.view'), async (req, res) => {
 });
 
 const chequeSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   direction: z.enum(['received', 'issued']),
   cheque_number: z.string().trim().regex(/^[0-9]{6,12}$/, 'Cheque numbers have 6-12 digits'),
   bank_name: z.string().trim().min(2, 'Bank name is required').max(120),
@@ -99,10 +99,10 @@ const chequeSchema = z.object({
   amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),
   cheque_date: z.iso.date('Enter the cheque date'),
   party_name: z.string().trim().min(2, 'Enter who the cheque is from / to').max(150),
-  customer_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  supplier_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  sale_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  purchase_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  customer_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  supplier_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  sale_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  purchase_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   notes: nullableText(500),
 });
 

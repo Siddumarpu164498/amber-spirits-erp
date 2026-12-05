@@ -97,7 +97,7 @@ router.get('/performance', requirePermission('commissions.view'), async (req, re
 const ruleSchema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(100),
   applies_to: z.enum(['employee', 'branch']),
-  branch_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   rate_type: z.enum(['percentage', 'fixed']),
   rate: z.coerce.number().min(0, 'Rate cannot be negative').max(10_000_000),
   min_sales: z.coerce.number().min(0).max(999_999_999).default(0),
@@ -160,8 +160,8 @@ router.delete('/rules/:id', requirePermission('commissions.delete'), async (req,
 
 const targetSchema = z.object({
   target_type: z.enum(['employee', 'branch']),
-  branch_id: z.uuid('Select a branch'),
-  employee_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.guid('Select a branch'),
+  employee_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   period_start: z.iso.date('Choose the start date'),
   period_end: z.iso.date('Choose the end date'),
   target_amount: z.coerce.number().positive('Target must be greater than zero').max(9_999_999_999),
@@ -245,7 +245,7 @@ router.delete('/targets/:id', requirePermission('commissions.delete'), async (re
 const calculateSchema = z.object({
   period_start: z.iso.date('Choose the start date'),
   period_end: z.iso.date('Choose the end date'),
-  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.guid().nullable().optional()),
 }).refine((v) => v.period_end >= v.period_start, { message: 'End must be on or after start', path: ['period_end'] });
 
 /**
@@ -326,7 +326,7 @@ router.get('/records', requirePermission('commissions.view'), async (req, res) =
     branch_id: z.string().optional(),
     status: z.enum(['pending', 'approved', 'paid', 'cancelled']).optional(),
     record_type: z.enum(['employee', 'branch']).optional(),
-    employee_id: z.uuid().optional(),
+    employee_id: z.guid().optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
   const range = resolveDateRange(req.query, 'this_year');

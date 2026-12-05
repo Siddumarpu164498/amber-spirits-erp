@@ -5,7 +5,7 @@ import { parse } from './validation.js';
 
 const branchQuerySchema = z.preprocess(
   (value) => (value === '' || value === 'all' ? undefined : value),
-  z.uuid('Invalid branch').optional(),
+  z.guid('Invalid branch').optional(),
 );
 
 export function canAccessBranch(auth: AuthContext, branchId: string) {

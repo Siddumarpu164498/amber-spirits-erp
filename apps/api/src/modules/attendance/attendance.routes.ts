@@ -58,7 +58,7 @@ router.get('/daily', requirePermission('attendance.view'), async (req, res) => {
 });
 
 const punchSchema = z.object({
-  employee_id: z.uuid('Select an employee'),
+  employee_id: z.guid('Select an employee'),
   time: z.preprocess((v) => (v === '' ? undefined : v), z.iso.datetime({ offset: true }).optional()),
   notes: nullableText(300),
 });
@@ -123,7 +123,7 @@ router.post('/check-out', requireAnyPermission('attendance.create', 'attendance.
 const markSchema = z.object({
   date: z.iso.date('Choose a date'),
   entries: z.array(z.object({
-    employee_id: z.uuid(),
+    employee_id: z.guid(),
     status: z.enum(ATTENDANCE_STATUSES),
     check_in: z.preprocess((v) => (v === '' ? null : v), z.iso.datetime({ offset: true }).nullable().optional()),
     check_out: z.preprocess((v) => (v === '' ? null : v), z.iso.datetime({ offset: true }).nullable().optional()),
@@ -173,7 +173,7 @@ router.get('/records', requirePermission('attendance.view'), async (req, res) =>
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
-    employee_id: z.uuid().optional(),
+    employee_id: z.guid().optional(),
     status: z.enum(ATTENDANCE_STATUSES).optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
@@ -231,7 +231,7 @@ router.get('/leaves', requirePermission('attendance.view'), async (req, res) => 
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
-    employee_id: z.uuid().optional(),
+    employee_id: z.guid().optional(),
     status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
@@ -254,7 +254,7 @@ router.get('/leaves', requirePermission('attendance.view'), async (req, res) => 
 });
 
 const leaveSchema = z.object({
-  employee_id: z.uuid('Select an employee'),
+  employee_id: z.guid('Select an employee'),
   leave_type: z.enum(['casual', 'sick', 'earned', 'unpaid', 'other']),
   start_date: z.iso.date('Choose the first day'),
   end_date: z.iso.date('Choose the last day'),
@@ -370,7 +370,7 @@ router.get('/shifts', requireAnyPermission('attendance.view', 'employees.view'),
 });
 
 const shiftSchema = z.object({
-  branch_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   name: z.string().trim().min(2, 'Name is required').max(60),
   shift_type: z.enum(['morning', 'evening', 'night', 'custom']),
   start_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),

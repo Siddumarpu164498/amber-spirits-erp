@@ -26,7 +26,7 @@ const upload = multer({
 
 const previewSchema = z.object({
   target: z.enum(['material_stock', 'cost_sheet']),
-  unit_id: z.uuid().optional().nullable(),
+  unit_id: z.guid().optional().nullable(),
 });
 
 router.get('/status', requirePermission('finance.view'), async (_req, res) => {

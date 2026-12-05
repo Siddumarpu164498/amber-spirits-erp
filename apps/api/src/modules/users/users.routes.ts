@@ -132,8 +132,8 @@ const createSchema = z.object({
   email: z.email('Enter a valid email').max(254),
   username: z.string().trim().regex(/^[a-zA-Z0-9._-]{3,40}$/, 'Use 3-40 letters, digits, dots, dashes or underscores'),
   phone: nullableText(30),
-  role_id: z.uuid('Select a role'),
-  branch_ids: z.array(z.uuid()).max(100).default([]),
+  role_id: z.guid('Select a role'),
+  branch_ids: z.array(z.guid()).max(100).default([]),
   password: passwordSchema,
   must_change_password: z.boolean().default(true),
 });

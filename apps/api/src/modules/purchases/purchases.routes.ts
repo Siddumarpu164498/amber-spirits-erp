@@ -16,7 +16,7 @@ import {
 const router = Router();
 
 const lineSchema = z.object({
-  product_id: z.uuid(),
+  product_id: z.guid(),
   quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(1_000_000),
   unit_cost: z.coerce.number().min(0, 'Enter the purchase price').max(99_999_999),
   tax_rate: z.coerce.number().min(0).max(100).default(0),
@@ -24,8 +24,8 @@ const lineSchema = z.object({
 });
 
 const purchaseSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
-  supplier_id: z.uuid('Select a supplier'),
+  branch_id: z.guid('Select a branch'),
+  supplier_id: z.guid('Select a supplier'),
   supplier_invoice: nullableText(80),
   purchase_date: z.iso.date('Enter the purchase date'),
   expected_date: z.preprocess((v) => (v === '' ? null : v), z.iso.date().nullable().optional()),
@@ -56,7 +56,7 @@ router.get('/', requirePermission('purchases.view'), async (req, res) => {
     search: z.string().trim().max(100).optional(),
     status: z.enum(['draft', 'ordered', 'partially_received', 'received', 'cancelled', 'pending']).optional(),
     payment_status: z.enum(['paid', 'partial', 'unpaid']).optional(),
-    supplier_id: z.uuid().optional(),
+    supplier_id: z.guid().optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
   const range = req.query.range || req.query.from ? resolveDateRange(req.query) : null;
@@ -225,7 +225,7 @@ router.delete('/:id', requirePermission('purchases.delete'), async (req, res) =>
 const receiptSchema = z.object({
   received_date: z.iso.date('Enter the delivery date'),
   notes: nullableText(500),
-  items: z.array(z.object({ purchase_item_id: z.uuid(), quantity: z.coerce.number().int().min(0).max(1_000_000) })).min(1),
+  items: z.array(z.object({ purchase_item_id: z.guid(), quantity: z.coerce.number().int().min(0).max(1_000_000) })).min(1),
 });
 
 router.post('/:id/receipts', requirePermission('purchases.update'), async (req, res) => {

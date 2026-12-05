@@ -11,7 +11,7 @@ const router = Router();
 const categorySchema = z.object({
   name: z.string().trim().min(2, 'Category name is required').max(100),
   description: nullableText(500),
-  parent_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  parent_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   is_active: z.boolean().default(true),
 });
 

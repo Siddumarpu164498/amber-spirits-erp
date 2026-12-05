@@ -24,7 +24,7 @@ const optionalNumber = <T extends z.ZodType>(schema: T) =>
 const productFields = {
   name: z.string().trim().min(2, 'Product name is required').max(200),
   brand: nullableText(120),
-  category_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  category_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   product_type: z.enum(PRODUCT_TYPES).default('wine'),
   description: nullableText(2000),
   volume_ml: optionalNumber(z.coerce.number().int().positive('Bottle size must be positive').max(100_000)),
@@ -66,8 +66,8 @@ const priceRules = <T extends { selling_price: number; mrp?: number | null }>(va
 const createSchema = z
   .object({
     ...productFields,
-    parent_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-    branch_ids: z.array(z.uuid()).max(500).default([]),
+    parent_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+    branch_ids: z.array(z.guid()).max(500).default([]),
     reorder_level: z.coerce.number().int().min(0).max(1_000_000).default(0),
     opening_stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
   })
@@ -89,7 +89,7 @@ const SORT_COLUMNS: Record<string, string> = {
 
 const listSchema = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),
-  category_id: z.uuid().optional(),
+  category_id: z.guid().optional(),
   status: z.enum(['active', 'inactive']).optional(),
   product_type: z.enum(PRODUCT_TYPES).optional(),
   branch_id: z.string().optional(),
@@ -455,7 +455,7 @@ router.patch('/:id/status', requirePermission('products.update'), async (req, re
 
 const assignmentSchema = z.object({
   assignments: z.array(z.object({
-    branch_id: z.uuid(),
+    branch_id: z.guid(),
     is_active: z.boolean(),
     reorder_level: z.coerce.number().int().min(0).max(1_000_000),
   })).max(500),

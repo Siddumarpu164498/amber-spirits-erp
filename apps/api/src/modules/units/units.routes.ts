@@ -11,7 +11,7 @@ const router = Router();
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
 const entrySchema = z.object({
-  brand_id: z.uuid(),
+  brand_id: z.guid(),
   size_code: z.enum(['Q', 'P', 'N', 'D']),
   ob_cases: z.coerce.number().min(0).max(99_999_999),
   day_production: z.coerce.number().min(0).max(99_999_999),
@@ -19,7 +19,7 @@ const entrySchema = z.object({
 });
 
 const saveSchema = z.object({
-  branch_id: z.uuid(),
+  branch_id: z.guid(),
   report_date: dateSchema,
   notes: z.string().trim().max(2000).optional().nullable(),
   entries: z.array(entrySchema).max(2000),
@@ -37,7 +37,7 @@ router.get('/meta', requirePermission('units.view'), async (_req, res) => {
 router.get('/sheet', requirePermission('units.view'), async (req, res) => {
   const filters = parse(
     z.object({
-      branch_id: z.uuid().optional(),
+      branch_id: z.guid().optional(),
       report_date: dateSchema.optional(),
     }),
     req.query,

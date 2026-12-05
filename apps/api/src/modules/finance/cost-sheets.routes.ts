@@ -23,7 +23,7 @@ const sheetSchema = z.object({
 });
 
 const lineSchema = z.object({
-  size_id: z.uuid(),
+  size_id: z.guid(),
   section: z.enum(['raw_material', 'packing', 'additional', 'tax', 'summary']),
   line_key: nullableText(80),
   material_name: z.string().trim().min(1).max(255),

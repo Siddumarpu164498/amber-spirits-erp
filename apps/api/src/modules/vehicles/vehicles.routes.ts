@@ -15,7 +15,7 @@ import { nextDocumentNumber } from '../../services/sequence.service.js';
 const router = Router();
 type Auth = ReturnType<typeof getAuth>;
 
-const optionalUuid = z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional());
+const optionalUuid = z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional());
 const optionalDate = z.preprocess((v) => (v === '' ? null : v), z.iso.date('Use YYYY-MM-DD').nullable().optional());
 const optionalNumber = z.preprocess((v) => (v === '' || v === null || v === undefined ? null : v), z.coerce.number().min(0).max(9_999_999).nullable().optional());
 
@@ -126,7 +126,7 @@ router.get('/:id', requirePermission('vehicles.view'), async (req, res) => {
 });
 
 const vehicleSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   registration_number: z.string().trim().toUpperCase().regex(/^[A-Z0-9 -]{4,20}$/, 'Enter a valid registration number'),
   vehicle_type: z.enum(['van', 'truck', 'bike', 'car', 'other']),
   model: nullableText(100),
@@ -220,7 +220,7 @@ router.get('/trips/list', requirePermission('vehicles.view'), async (req, res) =
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
-    vehicle_id: z.uuid().optional(),
+    vehicle_id: z.guid().optional(),
     status: z.enum(['planned', 'in_progress', 'completed', 'cancelled']).optional(),
     search: z.string().trim().max(100).optional(),
   }), req.query);
@@ -243,7 +243,7 @@ router.get('/trips/list', requirePermission('vehicles.view'), async (req, res) =
 });
 
 const tripSchema = z.object({
-  vehicle_id: z.uuid('Select a vehicle'),
+  vehicle_id: z.guid('Select a vehicle'),
   driver_user_id: optionalUuid,
   purpose: nullableText(200),
   start_location: z.string().trim().min(2, 'Enter the start location').max(200),
@@ -374,7 +374,7 @@ async function raiseExpense(client: Parameters<Parameters<typeof withTransaction
 
 router.get('/fuel/list', requirePermission('vehicles.view'), async (req, res) => {
   const auth = getAuth(req);
-  const filters = parse(paginationSchema.extend({ branch_id: z.string().optional(), vehicle_id: z.uuid().optional() }), req.query);
+  const filters = parse(paginationSchema.extend({ branch_id: z.string().optional(), vehicle_id: z.guid().optional() }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
   const range = resolveDateRange(req.query, 'this_month');
   const where = `where ($1::uuid[] is null or f.branch_id = any($1)) and f.fill_date between $2 and $3 and ($4::uuid is null or f.vehicle_id = $4)`;
@@ -392,7 +392,7 @@ router.get('/fuel/list', requirePermission('vehicles.view'), async (req, res) =>
 });
 
 const fuelSchema = z.object({
-  vehicle_id: z.uuid('Select a vehicle'),
+  vehicle_id: z.guid('Select a vehicle'),
   trip_id: optionalUuid,
   fill_date: z.iso.date('Enter the date'),
   litres: z.coerce.number().positive('Enter litres').max(10_000),
@@ -455,7 +455,7 @@ router.get('/maintenance/list', requirePermission('vehicles.view'), async (req, 
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
-    vehicle_id: z.uuid().optional(),
+    vehicle_id: z.guid().optional(),
     status: z.enum(['scheduled', 'completed', 'cancelled']).optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
@@ -472,7 +472,7 @@ router.get('/maintenance/list', requirePermission('vehicles.view'), async (req, 
 });
 
 const maintenanceSchema = z.object({
-  vehicle_id: z.uuid('Select a vehicle'),
+  vehicle_id: z.guid('Select a vehicle'),
   service_date: z.iso.date('Enter the service date'),
   service_type: z.string().trim().min(2, 'Enter the service type').max(100),
   description: nullableText(1000),
@@ -574,7 +574,7 @@ router.get('/:id/locations', requirePermission('vehicles.view'), async (req, res
   const id = parse(uuidParam, req.params.id);
   const vehicle = await loadVehicle(id);
   assertBranchAccess(auth, vehicle.branch_id);
-  const filters = parse(z.object({ trip_id: z.uuid().optional() }), req.query);
+  const filters = parse(z.object({ trip_id: z.guid().optional() }), req.query);
   const range = resolveDateRange(req.query, 'today');
   const rows = await query(
     `select latitude, longitude, speed_kmh, heading, accuracy_m, source, recorded_at, trip_id from vehicle_locations

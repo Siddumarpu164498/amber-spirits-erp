@@ -14,7 +14,7 @@ const router = Router();
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const supplierSchema = z.object({
-  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.uuid().nullable()),
+  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.guid().nullable()),
   name: z.string().trim().min(2, 'Supplier name is required').max(150),
   contact_person: nullableText(120),
   phone: z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a valid contact number').nullable().optional()),
@@ -194,7 +194,7 @@ router.put('/:id', requirePermission('suppliers.update'), async (req, res) => {
 router.put('/:id/products', requirePermission('suppliers.update'), async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
-  const { product_ids } = parse(z.object({ product_ids: z.array(z.uuid()).max(2000) }), req.body);
+  const { product_ids } = parse(z.object({ product_ids: z.array(z.guid()).max(2000) }), req.body);
   const existing = await queryOne<{ branch_id: string | null }>(`select branch_id from suppliers where id = $1`, [id]);
   if (!existing) throw notFound('Supplier not found');
   assertCanManage(auth, existing.branch_id);

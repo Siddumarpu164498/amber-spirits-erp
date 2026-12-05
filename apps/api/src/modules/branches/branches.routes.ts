@@ -33,7 +33,7 @@ const branchSchema = z.object({
   phone: z.string().trim().regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a valid contact number'),
   email: z.preprocess((v) => (v === '' ? null : v), z.email('Enter a valid email').max(254).nullable().optional()),
   license_number: nullableText(100),
-  manager_user_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  manager_user_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   opening_date: z.preprocess(
     (v) => (v === '' ? null : v),
     z.iso.date('Enter a valid date').nullable().optional(),

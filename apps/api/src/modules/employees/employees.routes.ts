@@ -11,11 +11,11 @@ import { logActivity } from '../../services/activity.service.js';
 
 const router = Router();
 
-const optionalUuid = z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional());
+const optionalUuid = z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional());
 const optionalDate = z.preprocess((v) => (v === '' ? null : v), z.iso.date('Use YYYY-MM-DD').nullable().optional());
 
 const employeeSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   employee_code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,20}$/, 'Use 2-20 letters, numbers or hyphens'),
   full_name: z.string().trim().min(2, 'Name is required').max(150),
   phone: z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^[0-9+\-\s]{7,20}$/, 'Enter a valid phone number').nullable().optional()),

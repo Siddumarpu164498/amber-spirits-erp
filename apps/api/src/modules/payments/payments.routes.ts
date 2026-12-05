@@ -41,8 +41,8 @@ router.get('/', requireAnyPermission('payments.view', 'finance.view'), async (re
     method: z.enum(['cash', 'card', 'upi', 'bank_transfer', 'cheque', 'other']).optional(),
     party_type: z.enum(['customer', 'supplier', 'employee', 'other']).optional(),
     status: z.enum(['completed', 'void']).optional(),
-    supplier_id: z.uuid().optional(),
-    customer_id: z.uuid().optional(),
+    supplier_id: z.guid().optional(),
+    customer_id: z.guid().optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
   const range = resolveDateRange(req.query, 'last_30_days');
@@ -78,7 +78,7 @@ router.get('/', requireAnyPermission('payments.view', 'finance.view'), async (re
 /** Open customer invoices and supplier bills for the payment form. */
 router.get('/open-documents', requirePermission('payments.create'), async (req, res) => {
   const auth = getAuth(req);
-  const filters = parse(z.object({ branch_id: uuidParam, customer_id: z.uuid().optional(), supplier_id: z.uuid().optional() }), req.query);
+  const filters = parse(z.object({ branch_id: uuidParam, customer_id: z.guid().optional(), supplier_id: z.guid().optional() }), req.query);
   assertBranchAccess(auth, filters.branch_id);
   const [sales, purchases] = await Promise.all([
     query(
@@ -104,14 +104,14 @@ router.get('/open-documents', requirePermission('payments.create'), async (req, 
 });
 
 const paymentSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   direction: z.enum(['in', 'out']),
   party_type: z.enum(['customer', 'supplier', 'employee', 'other']),
-  customer_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  supplier_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  employee_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  sale_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
-  purchase_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  customer_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  supplier_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  employee_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  sale_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
+  purchase_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),
   method: z.enum(['cash', 'card', 'upi', 'bank_transfer', 'other']),
   reference: nullableText(100),

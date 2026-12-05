@@ -16,7 +16,7 @@ export const EXPENSE_CATEGORIES = ['rent', 'electricity', 'salaries', 'transport
 const METHODS = ['cash', 'card', 'upi', 'bank_transfer', 'cheque', 'other'] as const;
 
 const expenseSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   category: z.enum(EXPENSE_CATEGORIES, 'Select a category'),
   description: z.string().trim().min(3, 'Describe the expense').max(500),
   amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),

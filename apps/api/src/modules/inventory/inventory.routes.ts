@@ -18,9 +18,9 @@ const listSchema = paginationSchema.extend({
   branch_id: z.string().optional(),
   search: z.string().trim().max(100).optional(),
   status: z.enum(['in_stock', 'low', 'out']).optional(),
-  category_id: z.uuid().optional(),
-  product_id: z.uuid().optional(),
-  supplier_id: z.uuid().optional(),
+  category_id: z.guid().optional(),
+  product_id: z.guid().optional(),
+  supplier_id: z.guid().optional(),
   brand: z.string().trim().max(120).optional(),
   volume_ml: z.coerce.number().int().positive().optional(),
 });
@@ -125,7 +125,7 @@ router.get('/movements', requirePermission('inventory.view'), async (req, res) =
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
-    product_id: z.uuid().optional(),
+    product_id: z.guid().optional(),
     type: z.string().regex(/^[a-z_]+$/).optional(),
     search: z.string().trim().max(100).optional(),
   }), req.query);
@@ -178,8 +178,8 @@ router.get('/by-supplier', requirePermission('inventory.view'), async (req, res)
 });
 
 const adjustmentSchema = z.object({
-  branch_id: z.uuid(),
-  product_id: z.uuid(),
+  branch_id: z.guid(),
+  product_id: z.guid(),
   type: z.enum(['opening', 'adjustment', 'damage', 'expiry']),
   /** Positive for opening/damage/expiry; signed for adjustments. */
   quantity: z.coerce.number().int().refine((value) => value !== 0, 'Quantity cannot be zero'),
@@ -356,7 +356,7 @@ router.get('/audits', requirePermission('inventory.view'), async (req, res) => {
 router.post('/audits', requireAnyPermission('inventory.create', 'inventory.update'), async (req, res) => {
   const auth = getAuth(req);
   const body = parse(z.object({
-    branch_id: z.uuid(),
+    branch_id: z.guid(),
     notes: nullableText(500),
     seed_inventory: z.boolean().optional().default(true),
   }), req.body);
@@ -402,7 +402,7 @@ router.post('/audits/:id/items', requirePermission('inventory.update'), async (r
   const id = parse(uuidParam, req.params.id);
   const body = parse(z.object({
     items: z.array(z.object({
-      product_id: z.uuid(),
+      product_id: z.guid(),
       counted_quantity: z.coerce.number().int().min(0).max(1_000_000).nullable().optional(),
       notes: nullableText(500),
       system_quantity: z.coerce.number().int().min(0).max(1_000_000).optional(),
@@ -525,7 +525,7 @@ router.post('/audits/:id/complete', requirePermission('inventory.update'), async
 router.get('/reports/opening-closing', requirePermission('inventory.view'), async (req, res) => {
   const auth = getAuth(req);
   const filters = parse(z.object({
-    branch_id: z.uuid(),
+    branch_id: z.guid(),
     from: z.iso.date('Use YYYY-MM-DD').optional(),
     to: z.iso.date('Use YYYY-MM-DD').optional(),
     range: z.string().optional(),
@@ -715,11 +715,11 @@ router.get('/transfers/:id', requirePermission('inventory.view'), async (req, re
 });
 
 const transferSchema = z.object({
-  from_branch_id: z.uuid(),
-  to_branch_id: z.uuid(),
+  from_branch_id: z.guid(),
+  to_branch_id: z.guid(),
   notes: nullableText(500),
   items: z.array(z.object({
-    product_id: z.uuid(),
+    product_id: z.guid(),
     quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(1_000_000),
   })).min(1, 'Add at least one product').max(200),
 }).refine((value) => value.from_branch_id !== value.to_branch_id, { path: ['to_branch_id'], message: 'Choose a different destination branch' });

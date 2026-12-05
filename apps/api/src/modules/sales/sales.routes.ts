@@ -29,10 +29,10 @@ const chequeSchema = z.object({
 });
 
 const saleSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
-  customer_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  branch_id: z.guid('Select a branch'),
+  customer_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   items: z.array(z.object({
-    product_id: z.uuid(),
+    product_id: z.guid(),
     quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(10_000),
   })).min(1, 'Add at least one product').max(200),
   discount_type: z.enum(['none', 'percent', 'amount']).default('none'),
@@ -116,9 +116,9 @@ const listSchema = paginationSchema.extend({
   status: z.enum(['completed', 'partially_returned', 'returned', 'void']).optional(),
   payment_status: z.enum(['paid', 'partial', 'unpaid', 'refunded']).optional(),
   payment_method: z.enum(SALE_PAYMENT_METHODS).optional(),
-  cashier_user_id: z.uuid().optional(),
-  customer_id: z.uuid().optional(),
-  product_id: z.uuid().optional(),
+  cashier_user_id: z.guid().optional(),
+  customer_id: z.guid().optional(),
+  product_id: z.guid().optional(),
 });
 
 const SALE_SELECT = `
@@ -286,7 +286,7 @@ router.post('/:id/void', requirePermission('sales.delete'), async (req, res) => 
 
 const returnSchema = z.object({
   items: z.array(z.object({
-    sale_item_id: z.uuid(),
+    sale_item_id: z.guid(),
     quantity: z.coerce.number().int().positive().max(10_000),
   })).min(1, 'Select at least one item to return'),
   reason: z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500),

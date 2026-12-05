@@ -11,7 +11,7 @@ import { logActivity } from '../../services/activity.service.js';
 const router = Router();
 
 const customerSchema = z.object({
-  branch_id: z.uuid('Select a branch'),
+  branch_id: z.guid('Select a branch'),
   full_name: z.string().trim().min(2, 'Name is required').max(150),
   phone: z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a valid phone number').nullable().optional()),
   email: z.preprocess((v) => (v === '' ? null : v), z.email('Enter a valid email').nullable().optional()),
