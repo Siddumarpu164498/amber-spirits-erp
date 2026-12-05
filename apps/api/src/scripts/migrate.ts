@@ -26,7 +26,7 @@ async function applyMigration(file: string, sql: string) {
     try {
       await client.query('BEGIN');
       await client.query(sql);
-      await client.query(`insert into schema_migrations (name) values ($1)`, [file]);
+      await client.query(`insert into public.schema_migrations (name) values ($1)`, [file]);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -40,19 +40,19 @@ async function applyMigration(file: string, sql: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await pool.transaction(async (tx: any) => {
     await tx.exec(sql);
-    await tx.query(`insert into schema_migrations (name) values ($1)`, [file]);
+    await tx.query(`insert into public.schema_migrations (name) values ($1)`, [file]);
   });
 }
 
 async function run() {
   await pool.query(`
-    create table if not exists schema_migrations (
+    create table if not exists public.schema_migrations (
       name        text primary key,
       applied_at  timestamptz not null default now()
     )
   `);
 
-  const { rows } = await pool.query(`select name from schema_migrations`);
+  const { rows } = await pool.query(`select name from public.schema_migrations`);
   const applied = new Set((rows as { name: string }[]).map((row) => row.name));
   const files = (await readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).sort();
   const pending = files.filter((file) => !applied.has(file));

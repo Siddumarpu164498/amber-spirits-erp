@@ -24,6 +24,13 @@ export type QueryResultRow = Record<string, any>;
 
 const sslOptions = env.DATABASE_SSL ? { rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED } : undefined;
 
+/**
+ * Tables live in module schemas (database/migrations/016_group_tables_into_schemas.sql).
+ * Every connection resolves unqualified table names across all of them; `public` stays first
+ * so unqualified CREATE statements keep landing in public.
+ */
+export const SCHEMA_SEARCH_PATH = 'public, auth, sales, stock, finance, hr, fleet, government, website, system';
+
 // ---------------------------------------------------------------------------
 // Database Engine Initialization
 // ---------------------------------------------------------------------------
@@ -37,11 +44,14 @@ if (isExternalPostgres) {
     ssl: sslOptions,
     max: env.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
+    options: `-c search_path=${SCHEMA_SEARCH_PATH.replaceAll(' ', '')}`,
   });
   pgPoolInstance.on('error', (error) => console.error('PostgreSQL pool error:', error));
 } else {
   console.info('Using embedded development database at:', pgDataDir);
   pgliteInstance = new PGlite(pgDataDir);
+  // PGlite is a single connection and serialises statements, so this runs before any query.
+  void pgliteInstance.exec(`set search_path = ${SCHEMA_SEARCH_PATH}`);
 }
 
 // Unified client interface
@@ -108,6 +118,7 @@ export async function createMigrationConnection(): Promise<any> {
     const client = new pg.Client({
       connectionString: env.DATABASE_URL,
       ssl: sslOptions,
+      options: `-c search_path=${SCHEMA_SEARCH_PATH.replaceAll(' ', '')}`,
     });
     await client.connect();
     return client;
