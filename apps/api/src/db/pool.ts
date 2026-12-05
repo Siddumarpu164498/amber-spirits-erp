@@ -25,6 +25,28 @@ export type QueryResultRow = Record<string, any>;
 const sslOptions = env.DATABASE_SSL ? { rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED } : undefined;
 
 // ---------------------------------------------------------------------------
+// Result type parsing — identical for PostgreSQL (pg) and the embedded engine (PGlite).
+//
+// By default numeric/bigint values arrive as strings ("150.00") and DATE values as JS Date objects.
+// Business code does arithmetic and comparisons on these, which silently broke with strings
+// ("0.00" + 59 → "0.0059") and with Dates compared to 'YYYY-MM-DD' (timezone-shifted, never equal).
+// ---------------------------------------------------------------------------
+const PG_TYPE = { INT8: 20, NUMERIC: 1700, DATE: 1082 } as const;
+const parseNumber = (value: string) => (value === null ? null : Number(value));
+/** DATE stays a calendar date: 'YYYY-MM-DD', never shifted by the server's timezone. */
+const parseDate = (value: string) => value;
+
+pg.types.setTypeParser(PG_TYPE.INT8, parseNumber);
+pg.types.setTypeParser(PG_TYPE.NUMERIC, parseNumber);
+pg.types.setTypeParser(PG_TYPE.DATE, parseDate);
+
+const pgliteParsers = {
+  [PG_TYPE.INT8]: parseNumber,
+  [PG_TYPE.NUMERIC]: parseNumber,
+  [PG_TYPE.DATE]: parseDate,
+};
+
+// ---------------------------------------------------------------------------
 // Database Engine Initialization
 // ---------------------------------------------------------------------------
 let pgPoolInstance: PgPool | null = null;
@@ -41,7 +63,7 @@ if (isExternalPostgres) {
   pgPoolInstance.on('error', (error) => console.error('PostgreSQL pool error:', error));
 } else {
   console.info('Using embedded development database at:', pgDataDir);
-  pgliteInstance = new PGlite(pgDataDir);
+  pgliteInstance = new PGlite(pgDataDir, { parsers: pgliteParsers });
 }
 
 // Unified client interface

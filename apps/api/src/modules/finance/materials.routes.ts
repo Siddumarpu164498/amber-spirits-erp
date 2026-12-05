@@ -229,7 +229,11 @@ router.patch('/lines/:id', requirePermission('materials.update'), async (req, re
   if (!existing) throw notFound('Line not found');
   await assertPeriodEditable(existing.period_id);
 
-  const body = parse(lineSchema.omit({ period_id: true }).partial(), req.body);
+  // `uom` has a create-time default; in an edit an omitted uom must stay unchanged, not reset to 'Nos'.
+  const body = parse(
+    lineSchema.omit({ period_id: true, uom: true }).partial().extend({ uom: z.string().trim().max(40).optional() }),
+    req.body,
+  );
   const sets: string[] = [];
   const vals: unknown[] = [];
   let p = 1;

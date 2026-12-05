@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import multer from 'multer';
 import { z } from 'zod';
 import { env, isProduction, primaryClientOrigin } from '../../config/env.js';
@@ -27,11 +27,18 @@ const RESET_TOKEN_MINUTES = 30;
 
 const router = Router();
 
+// Keyed by IP + username: staff in one office share a public IP, so an IP-only limit would lock
+// the whole office out at shift start. Guessing passwords is still capped per account here and by
+// the account lockout (LOGIN_MAX_FAILED_ATTEMPTS).
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: env.LOGIN_RATE_LIMIT_PER_15_MIN,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim().toLowerCase().slice(0, 254) : '';
+    return `${ipKeyGenerator(req.ip ?? '')}|${identifier}`;
+  },
   message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts. Please wait and try again.' } },
 });
 

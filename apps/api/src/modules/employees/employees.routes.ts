@@ -268,7 +268,7 @@ router.patch('/:id/status', requirePermission('employees.update'), async (req, r
   const leaving = body.status === 'resigned' || body.status === 'terminated';
   const leavingDate = leaving ? body.date_of_leaving ?? businessToday() : null;
   if (leavingDate && existing.date_of_joining && leavingDate < existing.date_of_joining) {
-    throw badRequest('Leaving date cannot be before the joining date', { date_of_leaving: 'Invalid date' });
+    throw badRequest('Leaving date cannot be before the joining date', { date_of_leaving: 'Must be on or after the joining date' });
   }
   await query(`update employees set status = $2, date_of_leaving = $3 where id = $1`, [id, body.status, leavingDate]);
   await logActivity(req, {
