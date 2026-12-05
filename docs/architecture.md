@@ -53,22 +53,4 @@ GPS devices ──► /api/gps/ingest (API-key auth)
 - Migrations are ordered `NNN_name.sql` files. Each one is applied once, in its own transaction, and recorded in `public.schema_migrations`.
 - To change the schema, add a new file. Never edit a migration that has already been applied.
 
-### Schemas
-
-The tables are grouped into module schemas (migration `016`), so pgAdmin shows folders instead of one long list:
-
-| Schema | Tables | Contents |
-|---|---|---|
-| `auth` | 9 | users, roles, permissions, role grants, user branches, sessions, password resets, login history |
-| `sales` | 8 | customers, sales and items, returns, sales targets, commissions |
-| `stock` | 16 | categories, products, branch inventory, stock movements, adjustments, audits, transfers, suppliers, purchases and receipts |
-| `finance` | 14 | payments, cheques, receipts, expenses, other income, business rules, cost sheets, material stock statements |
-| `hr` | 4 | employees, leaves, attendance, shifts |
-| `fleet` | 5 | vehicles, trips, fuel, maintenance, GPS locations |
-| `government` | 17 | government depots, brands and reports, depot-outlet sheets and imports, spreadsheet engine, units production |
-| `website` | 8 | CMS pages, products, branches, announcements, publications, settings, enquiries, age checks |
-| `system` | 7 | branches, activity log, notifications, documents, document numbering, Excel imports |
-| `public` | 1 | `schema_migrations` |
-
-- Table names are unique across schemas. Every connection sets `search_path = public, auth, sales, …, system` (see `SCHEMA_SEARCH_PATH` in `src/db/pool.ts`, plus a database-level default), so SQL keeps using plain table names.
-- **New tables must be schema-qualified**, for example `create table stock.price_lists (…)`. An unqualified `create table` lands in `public`.
+All application tables live in the `public` schema. (Migration `016` briefly grouped them into module schemas; `017` moved them back so pgAdmin shows one flat list.)

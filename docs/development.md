@@ -19,7 +19,7 @@ npm run dev
 
 - **Embedded (default).** Leave `DATABASE_URL` empty. Data is stored in `apps/api/.data/pgdata`; delete that folder to reset.
 - **Real PostgreSQL.** Set `DATABASE_URL=postgres://user:pass@localhost:5432/amber_spirits`, then run `npm run db:migrate`.
-- **New migration.** Add `database/migrations/0NN_description.sql` and make it idempotent where you can (`if not exists`). Put every new table in its module schema (`create table finance.…`); the layout is described in [architecture.md](architecture.md#schemas).
+- **New migration.** Add `database/migrations/0NN_description.sql` and make it idempotent where you can (`if not exists`).
 - **Testing against a throw-away database.** Use `DATABASE_URL=none PGLITE_DATA_DIR=.data/scratch`. An empty `DATABASE_URL=` is filled back in from `.env`.
 - **Fresh databases have no branches.** Sign in as Super Admin and create branches before you provision branch-scoped users.
 
