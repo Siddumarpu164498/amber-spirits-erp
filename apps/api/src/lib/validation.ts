@@ -36,9 +36,15 @@ export const passwordSchema = z
   .regex(/[A-Za-z]/, 'Password must contain a letter')
   .regex(/[0-9]/, 'Password must contain a number');
 
+/**
+ * Screens page through 20–100 rows, but exports and full statements (e.g. the material stock
+ * statement, "Export all" buttons) fetch everything in one request, so the cap is the export size.
+ */
+export const MAX_PAGE_SIZE = 5000;
+
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
 });
 
 export function paginate(page: number, pageSize: number) {

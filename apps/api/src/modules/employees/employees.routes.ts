@@ -6,7 +6,7 @@ import { businessToday, resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
-import { getAuth, requirePermission } from '../../middleware/auth.js';
+import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 
 const router = Router();
@@ -72,7 +72,9 @@ router.get('/', requirePermission('employees.view'), async (req, res) => {
   res.json({ ...result, summary, designations: designations.map((row) => (row as { designation: string }).designation) });
 });
 
-router.get('/options', requirePermission('employees.view'), async (req, res) => {
+// Attendance users (e.g. Sales) need this list to find their own employee record for check-in/out;
+// it exposes nothing beyond the names already shown on the attendance sheet they can view.
+router.get('/options', requireAnyPermission('employees.view', 'attendance.view'), async (req, res) => {
   const auth = getAuth(req);
   const branchIds = resolveBranchFilter(auth, req.query.branch_id);
   const rows = await query(

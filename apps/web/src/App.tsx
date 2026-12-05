@@ -82,7 +82,30 @@ function HomeRoute() {
 
 const PENDING_MODULES = ALL_NAV_ITEMS.filter((item) => !item.ready)
 
+/**
+ * The public customer website (/site) is opened directly by visitors, never via portal navigation,
+ * so it renders without the auth/branch providers — no session lookup (and no 401) for anonymous visitors.
+ */
+function PublicSiteApp() {
+  return (
+    <ThemeProvider>
+      <ToastProvider>
+        <ConfirmProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/site/*" element={<PageLoader><SiteApp /></PageLoader>} />
+            </Routes>
+          </BrowserRouter>
+        </ConfirmProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  )
+}
+
 export default function App() {
+  if (window.location.pathname === '/site' || window.location.pathname.startsWith('/site/')) {
+    return <PublicSiteApp />
+  }
   return (
     <ThemeProvider>
       <ToastProvider>
