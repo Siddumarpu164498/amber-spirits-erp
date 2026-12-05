@@ -6,6 +6,7 @@ import { Input, Select } from '@/components/ui/Field'
 import { Badge, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/context/AuthContext'
+import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
@@ -73,6 +74,7 @@ function entriesFromMap(map: CellMap): GovernmentEntry[] {
 export function GovernmentPage() {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const fileRef = useRef<HTMLInputElement>(null)
   const [year, setYear] = useState(2026)
   const [month, setMonth] = useState(4)
@@ -230,7 +232,13 @@ export function GovernmentPage() {
       return
     }
     const label = periodLabel(year, month, day)
-    if (!window.confirm(`Delete the ${label} government sheet from MySQL? This cannot be undone.`)) return
+    const ok = await confirm({
+      title: `Delete the ${label} government sheet?`,
+      message: 'All entries for this date are removed permanently. This cannot be undone.',
+      confirmLabel: 'Delete sheet',
+      danger: true,
+    })
+    if (!ok) return
     setDeleting(true)
     try {
       await governmentService.deleteSheet({ year, month, day })

@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Badge, ErrorState } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth, useSession } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useListQuery } from '@/hooks/useListQuery'
@@ -23,6 +23,7 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
   const { can } = useAuth()
   const toast = useToast()
   const confirm = useConfirm()
+  const ask = useAsk()
   const [status, setStatus] = useState<TransferStatus | ''>('')
   const list = useListQuery([status])
   const [createOpen, setCreateOpen] = useState(false)
@@ -93,20 +94,15 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
   }
 
   const cancelTransfer = async (transfer: Transfer) => {
-    const ok = await confirm({
+    const reason = await ask({
       title: `Cancel ${transfer.transfer_number}?`,
-      message: transfer.status === 'approved'
-        ? 'Approved but not yet dispatched — no stock has moved.'
-        : 'No stock has moved yet. Provide a reason after confirming.',
-      confirmLabel: 'Continue',
+      message: transfer.status === 'approved' ? 'Approved but not yet dispatched — no stock has moved.' : 'No stock has moved yet.',
+      label: 'Reason for cancelling',
+      minLength: 3,
+      confirmLabel: 'Cancel transfer',
       danger: true,
     })
-    if (!ok) return
-    const reason = window.prompt('Cancellation reason')
-    if (!reason || reason.trim().length < 3) {
-      toast.warning('Reason required', 'Enter at least 3 characters.')
-      return
-    }
+    if (reason === null) return
     try {
       await inventoryService.cancelTransfer(transfer.id, reason.trim())
       toast.success('Transfer cancelled')

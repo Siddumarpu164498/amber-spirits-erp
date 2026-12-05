@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card'
 import { Input, Switch, Textarea } from '@/components/ui/Field'
 import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { useAuth, useSession } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam } from '@/hooks/useListQuery'
@@ -93,6 +93,7 @@ function BranchCard({
   onToast: ReturnType<typeof useToast>
   onConfirm: ReturnType<typeof useConfirm>
 }) {
+  const ask = useAsk()
   const [description, setDescription] = useState(branch.public_description ?? '')
   const [latitude, setLatitude] = useState(toNumber(branch.latitude))
   const [longitude, setLongitude] = useState(toNumber(branch.longitude))
@@ -174,14 +175,15 @@ function BranchCard({
   }
 
   const reject = async () => {
-    const reason = window.prompt('Optional reason for rejection:') ?? ''
-    const ok = await onConfirm({
+    const reason = await ask({
       title: `Reject timings for ${branch.name}?`,
-      message: reason || 'The pending request will be discarded.',
+      message: 'The pending request will be discarded.',
+      label: 'Reason (optional)',
+      minLength: 0,
       confirmLabel: 'Reject',
       danger: true,
     })
-    if (!ok) return
+    if (reason === null) return
     try {
       await websiteService.rejectHours(branch.id, reason || null)
       onToast.success('Timings rejected')

@@ -17,7 +17,7 @@ import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Misc'
 import { useAuth } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { ApiError, errorMessage } from '@/lib/api'
 import { escapeHtml, printHtml } from '@/lib/export'
@@ -44,6 +44,7 @@ export function PurchaseDetailModal({
   const { can } = useAuth()
   const toast = useToast()
   const confirm = useConfirm()
+  const ask = useAsk()
   const [tab, setTab] = useState<TabId>('items')
   const [receiptOpen, setReceiptOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
@@ -81,10 +82,16 @@ export function PurchaseDetailModal({
   const balance = purchase.balance_due
 
   const cancelPurchase = async () => {
-    const reason = window.prompt('Reason for cancelling this purchase (min 3 characters):')
+    const reason = await ask({
+      title: `Cancel ${purchase.purchase_number ?? 'this purchase'}?`,
+      message: 'The order is cancelled; nothing has been received or paid.',
+      label: 'Reason for cancelling',
+      minLength: 3,
+      confirmLabel: 'Cancel purchase',
+      danger: true,
+    })
     if (reason == null) return
     if (reason.trim().length < 3) {
-      toast.error('Reason required', 'Give at least 3 characters.')
       return
     }
     const ok = await confirm({

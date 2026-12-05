@@ -21,7 +21,7 @@ import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedbac
 import { Tabs } from '@/components/ui/Misc'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth, useSession } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam, useListQuery } from '@/hooks/useListQuery'
@@ -585,6 +585,7 @@ function LeavesTab() {
   const session = useSession()
   const toast = useToast()
   const confirm = useConfirm()
+  const ask = useAsk()
   const branch = useBranchParam()
   const [status, setStatus] = useState<LeaveStatus | ''>('pending')
   const list = useListQuery([status])
@@ -611,18 +612,15 @@ function LeavesTab() {
     const labels = { approve: 'Approve', reject: 'Reject', cancel: 'Cancel' }
     let note: string | null = null
     if (decision === 'reject') {
-      const ok = await confirm({
+      note = await ask({
         title: `Reject leave for ${leave.full_name}?`,
-        message: 'Please confirm. You can add a reason in the next step if the API requires one — a short note will be sent.',
-        confirmLabel: 'Reject',
+        message: `${formatDate(leave.start_date)} → ${formatDate(leave.end_date)} · ${humanize(leave.leave_type)}`,
+        label: 'Reason for rejection',
+        placeholder: 'Shared with the employee',
+        confirmLabel: 'Reject leave',
         danger: true,
       })
-      if (!ok) return
-      note = window.prompt('Reason for rejection (required)') || ''
-      if (!note.trim()) {
-        toast.error('A rejection reason is required')
-        return
-      }
+      if (note === null) return
     } else {
       const ok = await confirm({
         title: `${labels[decision]} leave for ${leave.full_name}?`,

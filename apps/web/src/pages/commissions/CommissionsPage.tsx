@@ -22,7 +22,7 @@ import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedbac
 import { Tabs } from '@/components/ui/Misc'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth, useSession } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam, useListQuery } from '@/hooks/useListQuery'
@@ -864,6 +864,7 @@ function RecordsTab() {
   const { can } = useAuth()
   const toast = useToast()
   const confirm = useConfirm()
+  const ask = useAsk()
   const branch = useBranchParam()
   const [range, setRange] = useState<DateRangeValue>({ range: 'this_year' })
   const [status, setStatus] = useState<CommissionRecordStatus | ''>('')
@@ -904,18 +905,14 @@ function RecordsTab() {
     }
     let notes: string | null = null
     if (decision === 'cancel') {
-      const ok = await confirm({
+      notes = await ask({
         title: 'Cancel commission?',
         message: `${row.competition_name ?? row.rule_name} · ${formatCurrency(row.commission_amount)}`,
+        label: 'Reason for cancelling',
         confirmLabel: 'Cancel record',
         danger: true,
       })
-      if (!ok) return
-      notes = window.prompt('Reason (required)') || ''
-      if (!notes.trim()) {
-        toast.error('A cancellation reason is required')
-        return
-      }
+      if (notes === null) return
     } else {
       const labels = { approve: 'Approve', pay: 'Mark paid' }
       const ok = await confirm({

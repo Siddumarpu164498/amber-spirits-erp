@@ -6,6 +6,7 @@ import { Input, Select } from '@/components/ui/Field'
 import { ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/context/AuthContext'
+import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
@@ -67,6 +68,7 @@ const COLS = 18
 export function MaterialStockStatement({ periodId }: { periodId: string | null }) {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const canEdit = can('materials.update') || can('finance.update')
   const canCreate = can('materials.create') || can('finance.create')
 
@@ -241,7 +243,11 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
   const loadAhwTemplate = async () => {
     if (!periodId || !editable) return
     if (lines.length > 0) {
-      const ok = window.confirm('Replace is not supported. This appends the full AHW Excel rows. Continue?')
+      const ok = await confirm({
+        title: 'Add the AHW template rows?',
+        message: 'This statement already has lines. The full AHW template is added below them; existing lines are kept.',
+        confirmLabel: 'Add template rows',
+      })
       if (!ok) return
     }
     setTemplateLoading(true)
