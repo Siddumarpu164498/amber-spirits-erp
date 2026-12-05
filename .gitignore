@@ -54,3 +54,6 @@ __pycache__/
 
 # Local scratch files
 .tmp-*
+
+# Internal test plans (contain credentials)
+testing/
