@@ -4,7 +4,7 @@
 
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY apps/web/package.json apps/web/package-lock.json ./
+COPY apps/web/package.json apps/web/package-lock.json apps/web/.npmrc ./
 RUN npm ci
 COPY apps/web/ ./
 # Public, non-secret build-time settings (see apps/web/.env.example)
