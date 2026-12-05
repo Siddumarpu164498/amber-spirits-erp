@@ -212,7 +212,7 @@ export async function listRows(params: ListRowsParams) {
   };
 
   if (params.search?.trim()) {
-    pushFilter(null, `cast(r.cells as char) like $${p}`);
+    pushFilter(null, `cast(r.cells as text) like $${p}`);
     const term = `%${params.search.trim()}%`;
     filterValues.push(term);
     values.push(term);
@@ -243,12 +243,12 @@ export async function listRows(params: ListRowsParams) {
     if (productCodeCol) {
       const alias = 'idx_pcat';
       const joinClause = `left join spreadsheet_index_values ${alias} on ${alias}.row_id = r.id and ${alias}.column_id = $${colParam}`;
-      const codeExpr = `coalesce(${alias}.v_text, json_unquote(json_extract(r.cells, '$.product_code')))`;
+      const codeExpr = `coalesce(${alias}.v_text, r.cells->>'product_code')`;
       pushFilter(joinClause, fifthChar(codeExpr));
       filterValues.push(productCodeCol.id, ...categoryLetters);
       values.push(productCodeCol.id, ...categoryLetters);
     } else {
-      pushFilter(null, fifthChar(`json_unquote(json_extract(r.cells, '$.product_code'))`));
+      pushFilter(null, fifthChar(`(r.cells->>'product_code')`));
       filterValues.push(...categoryLetters);
       values.push(...categoryLetters);
     }
@@ -282,7 +282,7 @@ export async function listRows(params: ListRowsParams) {
       const colId = col.id;
       p += 1;
       if (col.data_type === 'number') {
-        pushFilter(joinClause, `cast(${alias}.v_num as char) like $${p}`);
+        pushFilter(joinClause, `cast(${alias}.v_num as text) like $${p}`);
       } else if (col.data_type === 'date') {
         pushFilter(joinClause, `${alias}.v_date = $${p}`);
       } else {
@@ -293,9 +293,9 @@ export async function listRows(params: ListRowsParams) {
       values.push(colId, filterVal);
       p += 1;
     } else {
-      pushFilter(null, `json_unquote(json_extract(r.cells, $${p})) like $${p + 1}`);
-      filterValues.push(`$.${col.col_key}`, `%${val}%`);
-      values.push(`$.${col.col_key}`, `%${val}%`);
+      pushFilter(null, `(r.cells->>($${p}::text)) like $${p + 1}`);
+      filterValues.push(col.col_key, `%${val}%`);
+      values.push(col.col_key, `%${val}%`);
       p += 2;
     }
   }
@@ -315,7 +315,8 @@ export async function listRows(params: ListRowsParams) {
       else if (col.data_type === 'date') order = `idx_sort.v_date ${dir}, r.row_ord asc`;
       else order = `idx_sort.v_text ${dir}, r.row_ord asc`;
     } else if (col) {
-      order = `json_unquote(json_extract(r.cells, '$.${col.col_key}')) ${dir}, r.row_ord asc`;
+      // col_key comes from spreadsheet_columns; escape quotes so it can never break out of the literal.
+      order = `(r.cells->>'${col.col_key.replaceAll("'", "''")}') ${dir}, r.row_ord asc`;
     }
   } else if (params.mrpNear != null && mrpCol) {
     order = `abs(coalesce(idx_mrp.v_num, 0) - ${Number(params.mrpNear)}) asc, r.row_ord asc`;
@@ -341,16 +342,20 @@ export async function listRows(params: ListRowsParams) {
 
   let total: number | null = null;
   if (afterOrd === 0) {
-    if (filterJoins.length === 0 && !params.search?.trim() && params.mrpNear == null) {
+    // filterWhere[0] is the spreadsheet_id predicate; anything beyond it is a real filter.
+    if (filterWhere.length === 1) {
       const quick = await queryOne<{ n: number }>(
         `select cast(count(*) as bigint) as n from spreadsheet_rows where spreadsheet_id = $1`,
         [params.spreadsheetId],
       );
       total = Number(quick?.n ?? 0);
     } else {
+      // Filter placeholders were numbered for the row query, where $2 is the paging cursor.
+      // Bind the same cursor here so every placeholder keeps its number and type.
       const totalRow = await queryOne<{ n: number }>(
-        `select cast(count(*) as bigint) as n from spreadsheet_rows r ${filterJoins.join('\n')} where ${filterWhere.join(' and ')}`,
-        filterValues,
+        `select cast(count(*) as bigint) as n from spreadsheet_rows r ${filterJoins.join('\n')}
+          where ${filterWhere.join(' and ')} and r.row_ord > $2::bigint`,
+        [filterValues[0], afterOrd, ...filterValues.slice(1)],
       );
       total = Number(totalRow?.n ?? 0);
     }

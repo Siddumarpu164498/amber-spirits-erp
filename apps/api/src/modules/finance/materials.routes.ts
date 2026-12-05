@@ -15,7 +15,6 @@ const UNCONFIRMED_WARN = 'Stored as entered. Automatic totals are disabled until
 
 const lineSchema = z.object({
   period_id: z.uuid(),
-  material_id: z.uuid().optional().nullable(),
   material_name: z.string().trim().min(1).max(255),
   category_id: z.uuid().optional().nullable(),
   brand: nullableText(120),
@@ -108,7 +107,7 @@ router.get('/periods', requirePermission('materials.view'), async (req, res) => 
            left join units_branches ub on ub.id = p.unit_id
            left join branches b on b.id = p.branch_id
            where ($1::text is null or p.statement_label like concat('%', $1, '%') or p.brand_section like concat('%', $1, '%'))
-             and ($2::char(36) is null or p.unit_id = $2)
+             and ($2::uuid is null or p.unit_id = $2)
              and ($3::text is null or p.status = $3)`,
     orderBy: 'p.period_end desc, p.created_at desc',
     params: [filters.search || null, filters.unit_id ?? null, filters.status ?? null],
@@ -152,9 +151,9 @@ router.get('/lines', requirePermission('materials.view'), async (req, res) => {
     from: `from finance_material_stock_lines l
            join finance_material_stock_periods p on p.id = l.period_id
            left join finance_material_categories c on c.id = l.category_id
-           where ($1::char(36) is null or l.period_id = $1)
+           where ($1::uuid is null or l.period_id = $1)
              and ($2::text is null or l.material_name like concat('%', $2, '%'))
-             and ($3::char(36) is null or l.category_id = $3)`,
+             and ($3::uuid is null or l.category_id = $3)`,
     orderBy: 'l.row_ord asc, l.created_at desc',
     params: [filters.period_id ?? null, filters.search || null, filters.category_id ?? null],
     page: filters.page,
@@ -182,17 +181,16 @@ router.post('/lines', requirePermission('materials.create'), async (req, res) =>
 
   await query(
     `insert into finance_material_stock_lines (
-       id, period_id, material_id, material_name, category_id, brand, bottle_size_ml, uom,
+       id, period_id, material_name, category_id, brand, bottle_size_ml, uom,
        opening_stock, received_qty, total_qty, production_qty, consumed_qty, transfer_qty,
        wastage_qty, wastage_pct, closing_stock, rate, basic_amount, gst_pct, gst_amount, freight_amount, total_amount,
        supplier_name, invoice_number, invoice_date, remarks, value_source, calc_warnings, row_ord, created_by
      ) values (
-       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,'manual',$28,$29,$30
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,'manual',$27,$28,$29
      )`,
     [
       id,
       body.period_id,
-      body.material_id ?? null,
       body.material_name,
       body.category_id ?? null,
       body.brand ?? null,

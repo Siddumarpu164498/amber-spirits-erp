@@ -22,8 +22,8 @@ export function parseSizePackFilter(raw: string): string[] {
 /** SQL fragment matching size column or product_code for one pack letter (use with AND/OR). */
 export function sqlPackLetterMatch(letter: string, pIndex: number): { sql: string; nextP: number } {
   void SIZE_PACK_ML[letter];
-  const sizeExpr = `lower(json_unquote(json_extract(r.cells, '$.size')))`;
-  const codeExpr = `lower(json_unquote(json_extract(r.cells, '$.product_code')))`;
+  const sizeExpr = `lower(r.cells->>'size')`;
+  const codeExpr = `lower(r.cells->>'product_code')`;
   const sql = `(
     ${sizeExpr} = $${pIndex}
     or ${sizeExpr} like $${pIndex + 1}
