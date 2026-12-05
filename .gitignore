@@ -28,6 +28,8 @@ ops/users*.json
 apps/api/.data/
 apps/api/pgdata/
 apps/api/uploads/
+backups/
+*.sql.gz
 *.db
 *.sqlite
 *.sqlite3

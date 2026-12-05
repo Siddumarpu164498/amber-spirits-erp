@@ -2,7 +2,7 @@
   "name": "@amber-spirits/api",
   "version": "1.0.0",
   "private": true,
-  "description": "Amber Spirits ERP — REST API (Express 5, TypeScript, PostgreSQL)",
+  "description": "Amber Spirits ERP \u2014 REST API (Express 5, TypeScript, PostgreSQL)",
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
     "db:migrate": "tsx src/scripts/migrate.ts",
     "db:migrate:prod": "node dist/scripts/migrate.js",
+    "db:export-embedded": "tsx src/scripts/export-embedded-db.ts",
     "users:provision": "tsx src/scripts/provision-users.ts",
     "users:provision:prod": "node dist/scripts/provision-users.js",
     "users:create-super-admin": "tsx src/scripts/create-super-admin.ts",
@@ -43,6 +44,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite-tools": "^0.5.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
