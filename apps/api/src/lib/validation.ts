@@ -1,0 +1,46 @@
+import { z } from 'zod';
+import { validationError } from './errors.js';
+
+/** Parses input against a schema, throwing a 422 with per-field messages on failure. */
+export function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    const fields: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const key = issue.path.join('.') || '_';
+      if (!fields[key]) fields[key] = issue.message;
+    }
+    throw validationError(fields);
+  }
+  return result.data;
+}
+
+const emptyToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+export const optionalText = (max = 500) =>
+  z.preprocess(emptyToUndefined, z.string().trim().max(max).optional());
+
+export const nullableText = (max = 500) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
+export const uuidParam = z.uuid('Invalid identifier');
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters')
+  .regex(/[A-Za-z]/, 'Password must contain a letter')
+  .regex(/[0-9]/, 'Password must contain a number');
+
+export const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export function paginate(page: number, pageSize: number) {
+  return { limit: pageSize, offset: (page - 1) * pageSize };
+}

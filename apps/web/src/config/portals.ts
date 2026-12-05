@@ -1,0 +1,104 @@
+import { Calculator, Crown, type LucideIcon, Package, ShieldCheck, Store, Truck, UserRound } from 'lucide-react'
+
+export interface PortalTheme {
+  code: string
+  slug: string
+  label: string
+  icon: LucideIcon
+  tagline: string
+  /** Shown on the public sign-in portal list. */
+  showOnSignIn: boolean
+  /** Tailwind gradient classes for the portal's hero panel and icon chip. */
+  gradient: string
+  chip: string
+  highlights: string[]
+}
+
+/** Public sign-in portals (order shown on /login). */
+export const SIGN_IN_PORTAL_CODES = ['super_admin', 'admin', 'stock_manager', 'accountant', 'cashier'] as const
+
+export const PORTAL_THEMES: PortalTheme[] = [
+  {
+    code: 'super_admin',
+    slug: 'super-admin',
+    label: 'Super Admin',
+    icon: Crown,
+    tagline: 'Company-wide command centre',
+    showOnSignIn: true,
+    gradient: 'from-wine-950 via-wine-900 to-[#2a0712]',
+    chip: 'from-gold-300 to-gold-600 text-wine-950',
+    highlights: ['Consolidated view of every branch', 'Users, roles and permissions', 'Full financial oversight'],
+  },
+  {
+    code: 'admin',
+    slug: 'admin',
+    label: 'Admin',
+    icon: ShieldCheck,
+    tagline: 'Company administration',
+    showOnSignIn: true,
+    gradient: 'from-zinc-950 via-wine-950 to-zinc-900',
+    chip: 'from-wine-400 to-wine-700 text-white',
+    highlights: ['Manage branches and staff', 'Configure company settings', 'Audit activity across branches'],
+  },
+  {
+    code: 'stock_manager',
+    slug: 'stock-manager',
+    label: 'Stock',
+    icon: Package,
+    tagline: 'Inventory and procurement',
+    showOnSignIn: true,
+    gradient: 'from-[#0b1220] via-sky-950 to-[#0d1d33]',
+    chip: 'from-sky-300 to-sky-600 text-sky-950',
+    highlights: ['Live stock across branches', 'Purchase orders and suppliers', 'Low-stock alerts'],
+  },
+  {
+    code: 'accountant',
+    slug: 'accountant',
+    label: 'Finance',
+    icon: Calculator,
+    tagline: 'Finance, payments and reconciliation',
+    showOnSignIn: true,
+    gradient: 'from-[#0b1a17] via-emerald-950 to-[#0f2a22]',
+    chip: 'from-emerald-300 to-emerald-600 text-emerald-950',
+    highlights: ['Payments, cheques and receipts', 'Expense approvals', 'Profit & loss reporting'],
+  },
+  {
+    code: 'cashier',
+    slug: 'cashier',
+    label: 'Sales',
+    icon: UserRound,
+    tagline: 'Fast, accurate counter sales',
+    showOnSignIn: true,
+    gradient: 'from-[#1a1206] via-amber-950 to-[#2a1a08]',
+    chip: 'from-amber-300 to-orange-500 text-amber-950',
+    highlights: ['Quick billing', 'Customer lookup', 'Daily sales summary'],
+  },
+  // Kept for direct login URLs / existing accounts — not listed on /login
+  {
+    code: 'branch_manager',
+    slug: 'branch-manager',
+    label: 'Branch Manager',
+    icon: Store,
+    tagline: 'Run your branch with confidence',
+    showOnSignIn: false,
+    gradient: 'from-[#1d0b14] via-wine-900 to-wine-800',
+    chip: 'from-rose-400 to-wine-600 text-white',
+    highlights: ['Branch sales and stock at a glance', 'Team attendance and performance', 'Expenses and purchases'],
+  },
+  {
+    code: 'driver',
+    slug: 'driver',
+    label: 'Driver',
+    icon: Truck,
+    tagline: 'Deliveries and trip updates',
+    showOnSignIn: false,
+    gradient: 'from-[#101014] via-violet-950 to-[#1a1030]',
+    chip: 'from-violet-300 to-violet-600 text-violet-950',
+    highlights: ['Assigned vehicle', 'Trip status updates', 'Attendance'],
+  },
+]
+
+export const SIGN_IN_PORTALS = PORTAL_THEMES.filter((portal) => portal.showOnSignIn)
+
+export const portalBySlug = (slug: string) => PORTAL_THEMES.find((portal) => portal.slug === slug)
+export const portalByCode = (code: string) => PORTAL_THEMES.find((portal) => portal.code === code)

@@ -1,0 +1,24 @@
+{
+  "name": "amber-spirits-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Amber Spirits multi-branch ERP — role-based admin portal and customer website",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "setup": "npm --prefix apps/api ci && npm --prefix apps/web ci && npm run db:migrate",
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm --prefix apps/api run dev",
+    "dev:web": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
+    "typecheck": "npm --prefix apps/api run typecheck && npm --prefix apps/web run typecheck",
+    "lint": "npm --prefix apps/web run lint",
+    "check": "npm run typecheck && npm run lint && npm run build",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "users:provision": "npm --prefix apps/api run users:provision -- ../../ops/users.local.json",
+    "test:e2e": "npm --prefix apps/api run test:e2e",
+    "docker:up": "docker compose -f infra/docker/docker-compose.yml --env-file .env up -d --build",
+    "docker:down": "docker compose -f infra/docker/docker-compose.yml --env-file .env down"
+  }
+}

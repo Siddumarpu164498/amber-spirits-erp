@@ -1,0 +1,63 @@
+{
+  "name": "@amber-spirits/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Amber Spirits ERP — REST API (Express 5, TypeScript, PostgreSQL)",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
+    "db:migrate": "tsx src/scripts/migrate.ts",
+    "db:migrate:prod": "node dist/scripts/migrate.js",
+    "users:provision": "tsx src/scripts/provision-users.ts",
+    "users:provision:prod": "node dist/scripts/provision-users.js",
+    "users:create-super-admin": "tsx src/scripts/create-super-admin.ts",
+    "import:worker": "tsx src/scripts/import-worker.ts",
+    "seed:brands": "tsx scripts/seed/seed-whisky-brands.ts && tsx scripts/seed/seed-vodka-brands.ts && tsx scripts/seed/seed-gin-brands.ts && tsx scripts/seed/seed-wine-brands.ts && tsx scripts/seed/seed-r-b-m-l-t-brands.ts",
+    "data:migrate-depot-spreadsheet": "tsx scripts/seed/migrate-depot-to-spreadsheet.ts",
+    "test:e2e": "tsx tests/e2e/test-all-e2e.ts",
+    "test:e2e:finance": "tsx tests/e2e/finance-phase0-e2e.ts",
+    "test:e2e:bulk-import": "tsx tests/e2e/e2e-bulk-import.ts",
+    "test:smoke": "node tests/smoke/excel-import.smoke.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@supabase/supabase-js": "^2.119.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.4",
+    "helmet": "^8.3.0",
+    "morgan": "^1.12.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.5.0",
+    "pg": "^8.23.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

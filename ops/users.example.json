@@ -1,0 +1,22 @@
+{
+  "deactivateOthers": false,
+  "users": [
+    {
+      "role": "super_admin",
+      "fullName": "Owner Name",
+      "email": "owner@example.com",
+      "username": "owner",
+      "password": "change-me-123",
+      "mustChangePassword": true
+    },
+    {
+      "role": "stock_manager",
+      "fullName": "Stock Manager",
+      "email": "stock@example.com",
+      "username": "stockmgr",
+      "password": "change-me-123",
+      "branches": ["BRANCH_CODE"],
+      "mustChangePassword": true
+    }
+  ]
+}

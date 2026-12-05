@@ -1,0 +1,228 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { query, queryOne, withTransaction } from '../../db/pool.js';
+import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
+import { conflict, forbidden, notFound } from '../../lib/errors.js';
+import { pagedQuery } from '../../lib/paging.js';
+import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
+import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
+import { logActivity } from '../../services/activity.service.js';
+import type { AuthContext } from '../../types/auth.js';
+
+const router = Router();
+
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+const supplierSchema = z.object({
+  branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.uuid().nullable()),
+  name: z.string().trim().min(2, 'Supplier name is required').max(150),
+  contact_person: nullableText(120),
+  phone: z.preprocess((v) => (v === '' ? null : v), z.string().trim().regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a valid contact number').nullable().optional()),
+  email: z.preprocess((v) => (v === '' ? null : v), z.email('Enter a valid email').nullable().optional()),
+  address: nullableText(400),
+  city: nullableText(100),
+  state: nullableText(100),
+  tax_number: z.preprocess((v) => (typeof v === 'string' ? (v.trim() === '' ? null : v.trim().toUpperCase()) : v),
+    z.string().regex(GSTIN, 'Enter a valid 15-character GSTIN').nullable().optional()),
+  license_number: nullableText(100),
+  payment_terms_days: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().min(0).max(365).nullable().optional()),
+  opening_balance: z.coerce.number().min(-99_999_999).max(99_999_999).default(0),
+  notes: nullableText(1000),
+  status: z.enum(['active', 'inactive']).default('active'),
+});
+
+/** opening balance + purchases owed − net payments made. */
+const BALANCE = `
+  left join lateral (
+    select
+      coalesce((select sum(pu.total_amount) from purchases pu where pu.supplier_id = s.id and pu.status not in ('draft', 'cancelled')), 0) as purchases_total,
+      coalesce((select sum(case when pm.direction = 'out' then pm.amount else -pm.amount end) from payments pm
+                 where pm.supplier_id = s.id and pm.status = 'completed'), 0) as paid_total,
+      (select max(pu.purchase_date) from purchases pu where pu.supplier_id = s.id and pu.status <> 'cancelled') as last_purchase_date,
+      (select count(*)::int from purchases pu where pu.supplier_id = s.id and pu.status in ('ordered', 'partially_received')) as open_orders
+  ) bal on true`;
+const SUPPLIER_SELECT = `
+  s.*, b.name as branch_name, bal.purchases_total, bal.paid_total, bal.last_purchase_date, bal.open_orders,
+  (s.opening_balance + bal.purchases_total - bal.paid_total) as balance,
+  (select count(*)::int from supplier_products sp where sp.supplier_id = s.id) as product_count`;
+
+const visibleTo = (index: number) => `($${index}::uuid[] is null or s.branch_id is null or s.branch_id = any($${index}))`;
+
+router.get('/', requireAnyPermission('suppliers.view', 'purchases.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const filters = parse(paginationSchema.extend({
+    branch_id: z.string().optional(),
+    search: z.string().trim().max(100).optional(),
+    status: z.enum(['active', 'inactive']).optional(),
+    with_balance: z.enum(['true', 'false']).optional(),
+  }), req.query);
+  const branchIds = resolveBranchFilter(auth, filters.branch_id);
+  const result = await pagedQuery({
+    select: SUPPLIER_SELECT,
+    from: `from suppliers s left join branches b on b.id = s.branch_id ${BALANCE}
+      where ${visibleTo(1)}
+        and ($2::text is null or s.name ilike '%' || $2 || '%' or s.phone ilike '%' || $2 || '%' or s.tax_number ilike '%' || $2 || '%' or s.contact_person ilike '%' || $2 || '%')
+        and ($3::text is null or s.status = $3)
+        and (not $4::boolean or (s.opening_balance + bal.purchases_total - bal.paid_total) > 0)`,
+    orderBy: 's.name',
+    params: [branchIds, filters.search || null, filters.status ?? null, filters.with_balance === 'true'],
+    page: filters.page,
+    pageSize: filters.pageSize,
+  });
+  res.json(result);
+});
+
+/** Active suppliers that may supply a given branch (company-wide + that branch's own). */
+router.get('/options', requireAnyPermission('suppliers.view', 'purchases.create', 'payments.create', 'cheques.create'), async (req, res) => {
+  const auth = getAuth(req);
+  const branchIds = resolveBranchFilter(auth, req.query.branch_id);
+  const rows = await query(
+    `select s.id, s.name, s.branch_id, s.tax_number, s.payment_terms_days from suppliers s
+      where s.status = 'active' and ${visibleTo(1)} order by s.name`,
+    [branchIds],
+  );
+  res.json({ data: rows });
+});
+
+async function loadSupplier(id: string, auth: AuthContext) {
+  const supplier = await queryOne<{ branch_id: string | null }>(
+    `select ${SUPPLIER_SELECT} from suppliers s left join branches b on b.id = s.branch_id ${BALANCE} where s.id = $1`, [id],
+  );
+  if (!supplier) throw notFound('Supplier not found');
+  if (supplier.branch_id) assertBranchAccess(auth, supplier.branch_id);
+  const products = await query(
+    `select p.id, p.name, p.sku, p.volume_ml, p.cost_price, true as listed,
+            (select max(pu.purchase_date) from purchase_items pi join purchases pu on pu.id = pi.purchase_id
+              where pi.product_id = p.id and pu.supplier_id = $1 and pu.status <> 'cancelled') as last_purchased
+       from supplier_products sp join products p on p.id = sp.product_id where sp.supplier_id = $1
+     union
+     select p.id, p.name, p.sku, p.volume_ml, p.cost_price, false as listed, max(pu.purchase_date) as last_purchased
+       from purchase_items pi join purchases pu on pu.id = pi.purchase_id join products p on p.id = pi.product_id
+      where pu.supplier_id = $1 and pu.status <> 'cancelled'
+        and not exists (select 1 from supplier_products sp where sp.supplier_id = $1 and sp.product_id = p.id)
+      group by p.id
+     order by name`,
+    [id],
+  );
+  return { ...supplier, products };
+}
+
+router.get('/:id', requireAnyPermission('suppliers.view', 'purchases.view'), async (req, res) => {
+  res.json({ data: await loadSupplier(parse(uuidParam, req.params.id), getAuth(req)) });
+});
+
+/** Chronological ledger with running balance: purchases increase, payments decrease what is owed. */
+router.get('/:id/ledger', requireAnyPermission('suppliers.view', 'payments.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const supplier = await queryOne<{ branch_id: string | null; opening_balance: number; created_at: string }>(
+    `select branch_id, opening_balance, created_at from suppliers where id = $1`, [id],
+  );
+  if (!supplier) throw notFound('Supplier not found');
+  if (supplier.branch_id) assertBranchAccess(auth, supplier.branch_id);
+  const branchIds = resolveBranchFilter(auth, req.query.branch_id);
+  const entries = await query<{ debit: number; credit: number }>(
+    `select * from (
+       select pu.purchase_date as entry_date, 'purchase' as entry_type, pu.purchase_number as reference,
+              coalesce(pu.supplier_invoice, '') as description, pu.total_amount as debit, 0::numeric as credit, b.name as branch_name, pu.id as source_id
+         from purchases pu join branches b on b.id = pu.branch_id
+        where pu.supplier_id = $1 and pu.status not in ('draft', 'cancelled') and ($2::uuid[] is null or pu.branch_id = any($2))
+       union all
+       select pm.payment_date::date, case when pm.direction = 'out' then 'payment' else 'refund' end, coalesce(pm.reference, pm.method),
+              coalesce(pm.notes, ''), case when pm.direction = 'in' then pm.amount else 0 end, case when pm.direction = 'out' then pm.amount else 0 end,
+              b.name, pm.id
+         from payments pm join branches b on b.id = pm.branch_id
+        where pm.supplier_id = $1 and pm.status = 'completed' and ($2::uuid[] is null or pm.branch_id = any($2))
+     ) ledger order by entry_date, entry_type desc`,
+    [id, branchIds],
+  );
+  let balance = supplier.opening_balance;
+  const withBalance = entries.map((entry) => {
+    balance = Math.round((balance + entry.debit - entry.credit) * 100) / 100;
+    return { ...entry, balance };
+  });
+  res.json({ data: { opening_balance: supplier.opening_balance, closing_balance: balance, entries: withBalance } });
+});
+
+function assertCanManage(auth: AuthContext, branchId: string | null) {
+  if (branchId) assertBranchAccess(auth, branchId);
+  else if (!auth.isCompanyWide) throw forbidden('Only company administrators can manage company-wide suppliers');
+}
+
+router.post('/', requirePermission('suppliers.create'), async (req, res) => {
+  const auth = getAuth(req);
+  const body = parse(supplierSchema, req.body);
+  assertCanManage(auth, body.branch_id);
+  const row = await queryOne<{ id: string }>(
+    `insert into suppliers (branch_id, name, contact_person, phone, email, address, city, state, tax_number, license_number,
+                            payment_terms_days, opening_balance, notes, status, created_by)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id`,
+    [body.branch_id, body.name, body.contact_person ?? null, body.phone ?? null, body.email ?? null, body.address ?? null,
+      body.city ?? null, body.state ?? null, body.tax_number ?? null, body.license_number ?? null, body.payment_terms_days ?? null,
+      body.opening_balance, body.notes ?? null, body.status, auth.user.id],
+  );
+  if (!row) throw new Error('Supplier insert failed');
+  await logActivity(req, { userId: auth.user.id, action: 'supplier.created', entityType: 'supplier', entityId: row.id, branchId: body.branch_id, details: { name: body.name } });
+  res.status(201).json({ data: await loadSupplier(row.id, auth) });
+});
+
+router.put('/:id', requirePermission('suppliers.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const body = parse(supplierSchema, req.body);
+  const existing = await queryOne<{ branch_id: string | null; opening_balance: number }>(`select branch_id, opening_balance from suppliers where id = $1`, [id]);
+  if (!existing) throw notFound('Supplier not found');
+  assertCanManage(auth, existing.branch_id);
+  assertCanManage(auth, body.branch_id);
+  await query(
+    `update suppliers set branch_id=$2, name=$3, contact_person=$4, phone=$5, email=$6, address=$7, city=$8, state=$9, tax_number=$10,
+            license_number=$11, payment_terms_days=$12, opening_balance=$13, notes=$14, status=$15 where id = $1`,
+    [id, body.branch_id, body.name, body.contact_person ?? null, body.phone ?? null, body.email ?? null, body.address ?? null,
+      body.city ?? null, body.state ?? null, body.tax_number ?? null, body.license_number ?? null, body.payment_terms_days ?? null,
+      body.opening_balance, body.notes ?? null, body.status],
+  );
+  await logActivity(req, {
+    userId: auth.user.id, action: 'supplier.updated', entityType: 'supplier', entityId: id, branchId: body.branch_id,
+    details: {
+      name: body.name, status: body.status,
+      opening_balance: existing.opening_balance !== body.opening_balance ? { from: existing.opening_balance, to: body.opening_balance } : undefined,
+    },
+  });
+  res.json({ data: await loadSupplier(id, auth) });
+});
+
+router.put('/:id/products', requirePermission('suppliers.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const { product_ids } = parse(z.object({ product_ids: z.array(z.uuid()).max(2000) }), req.body);
+  const existing = await queryOne<{ branch_id: string | null }>(`select branch_id from suppliers where id = $1`, [id]);
+  if (!existing) throw notFound('Supplier not found');
+  assertCanManage(auth, existing.branch_id);
+  await withTransaction(async (client) => {
+    await client.query(`delete from supplier_products where supplier_id = $1`, [id]);
+    if (product_ids.length) {
+      await client.query(`insert into supplier_products (supplier_id, product_id) select $1, unnest($2::uuid[]) on conflict do nothing`, [id, product_ids]);
+    }
+    await logActivity(req, { userId: auth.user.id, action: 'supplier.products_updated', entityType: 'supplier', entityId: id, branchId: existing.branch_id, details: { count: product_ids.length } }, client);
+  });
+  res.json({ data: await loadSupplier(id, auth) });
+});
+
+router.delete('/:id', requirePermission('suppliers.delete'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const existing = await queryOne<{ branch_id: string | null; name: string }>(`select branch_id, name from suppliers where id = $1`, [id]);
+  if (!existing) throw notFound('Supplier not found');
+  assertCanManage(auth, existing.branch_id);
+  const linked = await queryOne<{ count: number }>(
+    `select (select count(*) from purchases where supplier_id = $1) + (select count(*) from payments where supplier_id = $1)
+          + (select count(*) from cheques where supplier_id = $1) as count`, [id],
+  );
+  if (linked && linked.count > 0) throw conflict('This supplier has purchases or payments on record. Mark it inactive instead.');
+  await query(`delete from suppliers where id = $1`, [id]);
+  await query(`delete from documents where entity_type = 'supplier' and entity_id = $1`, [id]);
+  await logActivity(req, { userId: auth.user.id, action: 'supplier.deleted', entityType: 'supplier', entityId: id, branchId: existing.branch_id, details: { name: existing.name } });
+  res.json({ data: { id } });
+});
+
+export default router;

@@ -1,42 +1,50 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
+# ---------------------------------------------------------------
+# Dependencies & build output
+# ---------------------------------------------------------------
+node_modules/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+build/
+coverage/
+*.tsbuildinfo
 
-# Virtual environments
-venv/
-.venv/
-env/
-ENV/
+# ---------------------------------------------------------------
+# Environment & secrets — never commit real values
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.pem
+*.key
+.mysql-local-password
 
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
+# User provisioning files contain plaintext passwords
+ops/users*.json
+!ops/users.example.json
 
-# IDE & OS
-.vscode/
-.idea/
+# ---------------------------------------------------------------
+# Local data — databases, uploads, client source files
+# ---------------------------------------------------------------
+apps/api/.data/
+apps/api/pgdata/
+apps/api/uploads/
+*.db
+*.sqlite
+*.sqlite3
+data/**
+!data/README.md
+
+# Local analysis notes (may contain credentials)
+PROJECT_ANALYSIS.md
+
+# ---------------------------------------------------------------
+# Logs, OS & editor files
+# ---------------------------------------------------------------
+*.log
+npm-debug.log*
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+__pycache__/

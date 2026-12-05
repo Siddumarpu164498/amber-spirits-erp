@@ -1,0 +1,394 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { query, queryOne, withTransaction } from '../../db/pool.js';
+import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
+import { resolveDateRange } from '../../lib/dates.js';
+import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { pagedQuery, round2 } from '../../lib/paging.js';
+import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
+import { getAuth, requirePermission } from '../../middleware/auth.js';
+import { logActivity } from '../../services/activity.service.js';
+import { recomputeSale, recordPayment } from '../../services/ledger.service.js';
+import { notifyAdminsAndBranch } from '../../services/notification.service.js';
+import { nextDocumentNumber } from '../../services/sequence.service.js';
+import { getBusinessRules, getCompanyProfile } from '../../services/settings.service.js';
+import { applyStockChanges } from '../../services/stock.service.js';
+import { calculateSale } from './sales.calc.js';
+import { createSale, loadPricedProducts, prorate, SALE_PAYMENT_METHODS } from './sales.service.js';
+
+const router = Router();
+
+const chequeSchema = z.object({
+  cheque_number: z.string().trim().regex(/^[0-9]{6,12}$/, 'Cheque numbers have 6-12 digits'),
+  bank_name: z.string().trim().min(2, 'Bank name is required').max(120),
+  cheque_date: z.iso.date('Enter the cheque date'),
+  party_name: nullableText(150),
+  account_last4: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^[0-9]{4}$/, 'Enter the last 4 digits').nullable().optional()),
+  ifsc_code: z.preprocess((v) => (v === '' ? null : typeof v === 'string' ? v.toUpperCase() : v),
+    z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'Enter a valid IFSC code').nullable().optional()),
+});
+
+const saleSchema = z.object({
+  branch_id: z.uuid('Select a branch'),
+  customer_id: z.preprocess((v) => (v === '' ? null : v), z.uuid().nullable().optional()),
+  items: z.array(z.object({
+    product_id: z.uuid(),
+    quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(10_000),
+  })).min(1, 'Add at least one product').max(200),
+  discount_type: z.enum(['none', 'percent', 'amount']).default('none'),
+  discount_value: z.coerce.number().min(0).default(0),
+  payment_method: z.enum(SALE_PAYMENT_METHODS),
+  payment_reference: nullableText(100),
+  amount_tendered: z.coerce.number().min(0).optional(),
+  cheque: chequeSchema.nullable().optional(),
+  notes: nullableText(500),
+});
+
+/** Price preview so the POS shows exactly what the server will charge. */
+router.post('/quote', requirePermission('sales.create'), async (req, res) => {
+  const auth = getAuth(req);
+  const body = parse(saleSchema.pick({ branch_id: true, items: true, discount_type: true, discount_value: true }), req.body);
+  assertBranchAccess(auth, body.branch_id);
+  const rules = await getBusinessRules();
+  const result = await withTransaction(async (client) => {
+    const products = await loadPricedProducts(client, body.branch_id, body.items.map((item) => item.product_id));
+    const items = body.items.filter((item) => products.has(item.product_id)).map((item) => ({ productId: item.product_id, quantity: item.quantity }));
+    const base = calculateSale(items, products, 0);
+    const discount = resolveDiscount(body.discount_type, body.discount_value, base.subtotal, rules.max_discount_percent);
+    return calculateSale(items, products, discount);
+  });
+  res.json({ data: result });
+});
+
+function resolveDiscount(type: 'none' | 'percent' | 'amount', value: number, subtotal: number, maxPercent: number) {
+  if (type === 'none' || value === 0) return 0;
+  const amount = type === 'percent' ? round2((subtotal * value) / 100) : round2(value);
+  const percent = subtotal > 0 ? (amount / subtotal) * 100 : 0;
+  if (maxPercent <= 0) throw conflict('Discounts are not enabled. An administrator can set the permitted limit in Settings → Business rules.');
+  if (percent > maxPercent + 1e-9) throw conflict(`Discount exceeds the permitted limit of ${maxPercent}%`);
+  return amount;
+}
+
+router.post('/', requirePermission('sales.create'), async (req, res) => {
+  const auth = getAuth(req);
+  const body = parse(saleSchema, req.body);
+  assertBranchAccess(auth, body.branch_id);
+  const rules = await getBusinessRules();
+
+  const created = await withTransaction(async (client) => {
+    const products = await loadPricedProducts(client, body.branch_id, body.items.map((item) => item.product_id));
+    const items = body.items.map((item) => ({ productId: item.product_id, quantity: item.quantity }));
+    if (items.some((item) => !products.has(item.productId))) throw badRequest('One of the products no longer exists');
+    const base = calculateSale(items, products, 0);
+    const discount = resolveDiscount(body.discount_type, body.discount_value, base.subtotal, rules.max_discount_percent);
+    const total = calculateSale(items, products, discount).total;
+    if (body.payment_method === 'cash' && body.amount_tendered !== undefined && body.amount_tendered < total) {
+      throw badRequest('Cash tendered is less than the total', { amount_tendered: 'Less than the amount due' });
+    }
+
+    const sale = await createSale(client, {
+      branchId: body.branch_id, userId: auth.user.id, customerId: body.customer_id ?? null, items, discountAmount: discount,
+      paymentMethod: body.payment_method, paymentReference: body.payment_reference ?? null, cheque: body.cheque ?? null,
+      notes: body.notes ?? null, source: 'pos',
+    });
+    await logActivity(req, {
+      userId: auth.user.id, action: 'sale.created', entityType: 'sale', entityId: sale.id, branchId: body.branch_id,
+      details: {
+        invoice: sale.invoiceNumber, total: sale.totals.total, discount: sale.totals.discount, method: body.payment_method,
+        items: sale.totals.lines.length,
+      },
+    }, client);
+    if (rules.notify_new_sales) {
+      await notifyAdminsAndBranch({
+        type: 'success', title: 'New sale', message: `${sale.invoiceNumber} · ${sale.totals.total.toFixed(2)} at ${sale.branchName}`,
+        link: `/sales?id=${sale.id}`, branchId: body.branch_id,
+      }, { excludeUserId: auth.user.id }, client);
+    }
+    return sale;
+  });
+
+  res.status(201).json({ data: { id: created.id, invoice_number: created.invoiceNumber, receipt_number: created.receiptNumber, ...created.totals } });
+});
+
+const listSchema = paginationSchema.extend({
+  branch_id: z.string().optional(),
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(['completed', 'partially_returned', 'returned', 'void']).optional(),
+  payment_status: z.enum(['paid', 'partial', 'unpaid', 'refunded']).optional(),
+  payment_method: z.enum(SALE_PAYMENT_METHODS).optional(),
+  cashier_user_id: z.uuid().optional(),
+  customer_id: z.uuid().optional(),
+  product_id: z.uuid().optional(),
+});
+
+const SALE_SELECT = `
+  s.*, b.name as branch_name, b.code as branch_code, c.full_name as customer_name, c.phone as customer_phone,
+  u.full_name as cashier_name,
+  (select coalesce(sum(si.quantity), 0)::int from sale_items si where si.sale_id = s.id) as item_quantity,
+  (select string_agg(p.name || ' × ' || si.quantity, ', ' order by si.created_at)
+     from sale_items si join products p on p.id = si.product_id where si.sale_id = s.id) as items_summary,
+  greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0) as balance_due`;
+const SALE_FROM = `
+  from sales s
+  join branches b on b.id = s.branch_id
+  left join customers c on c.id = s.customer_id
+  left join users u on u.id = s.cashier_user_id`;
+
+router.get('/', requirePermission('sales.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const filters = parse(listSchema, req.query);
+  const branchIds = resolveBranchFilter(auth, filters.branch_id);
+  const range = resolveDateRange(req.query, 'last_30_days');
+  const result = await pagedQuery({
+    select: SALE_SELECT,
+    from: `${SALE_FROM}
+      where ($1::uuid[] is null or s.branch_id = any($1))
+        and s.sale_date >= $2::date and s.sale_date < $3::date + 1
+        and ($4::text is null or s.invoice_number ilike '%' || $4 || '%' or c.full_name ilike '%' || $4 || '%' or c.phone ilike '%' || $4 || '%')
+        and ($5::text is null or s.status = $5)
+        and ($6::text is null or s.payment_status = $6)
+        and ($7::text is null or s.payment_method = $7)
+        and ($8::uuid is null or s.cashier_user_id = $8)
+        and ($9::uuid is null or s.customer_id = $9)
+        and ($10::uuid is null or exists (select 1 from sale_items si where si.sale_id = s.id and si.product_id = $10))`,
+    orderBy: 's.sale_date desc',
+    params: [
+      branchIds, range.from, range.to, filters.search || null, filters.status ?? null, filters.payment_status ?? null,
+      filters.payment_method ?? null, filters.cashier_user_id ?? null, filters.customer_id ?? null, filters.product_id ?? null,
+    ],
+    page: filters.page,
+    pageSize: filters.pageSize,
+  });
+  const summary = await queryOne(
+    `select count(*)::int as count,
+            coalesce(sum(s.total_amount - s.refunded_amount) filter (where s.status <> 'void'), 0) as net_total,
+            coalesce(sum(greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0)) filter (where s.status <> 'void'), 0) as outstanding,
+            count(*) filter (where s.status = 'void')::int as void_count
+       from sales s where ($1::uuid[] is null or s.branch_id = any($1)) and s.sale_date >= $2::date and s.sale_date < $3::date + 1`,
+    [branchIds, range.from, range.to],
+  );
+  res.json({ ...result, summary, range });
+});
+
+/** Cashiers filter: users who have recorded sales in the visible branches. */
+router.get('/cashiers', requirePermission('sales.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const branchIds = resolveBranchFilter(auth, req.query.branch_id);
+  const rows = await query(
+    `select distinct u.id, u.full_name from sales s join users u on u.id = s.cashier_user_id
+      where ($1::uuid[] is null or s.branch_id = any($1)) order by u.full_name`,
+    [branchIds],
+  );
+  res.json({ data: rows });
+});
+
+async function loadSale(id: string) {
+  const sale = await queryOne<{ id: string; branch_id: string }>(
+    `select ${SALE_SELECT}, b.address_line as branch_address, b.city as branch_city, b.phone as branch_phone,
+            b.license_number as branch_license, vu.full_name as voided_by_name
+     ${SALE_FROM} left join users vu on vu.id = s.voided_by where s.id = $1`,
+    [id],
+  );
+  if (!sale) throw notFound('Sale not found');
+  const [items, payments, returns, cheques, company] = await Promise.all([
+    query(
+      `select si.*, p.name as product_name, p.sku, p.volume_ml, p.hsn_code, (si.quantity - si.returned_quantity) as returnable_quantity
+         from sale_items si join products p on p.id = si.product_id where si.sale_id = $1 order by si.created_at`,
+      [id],
+    ),
+    query(
+      `select p.id, p.direction, p.amount, p.method, p.reference, p.payment_date, p.status, r.receipt_number, r.id as receipt_id
+         from payments p left join receipts r on r.payment_id = p.id where p.sale_id = $1 order by p.payment_date`,
+      [id],
+    ),
+    query(
+      `select sr.*, u.full_name as created_by_name,
+              (select json_agg(json_build_object('product_name', p.name, 'quantity', sri.quantity, 'amount', sri.amount))
+                 from sale_return_items sri join sale_items si on si.id = sri.sale_item_id join products p on p.id = si.product_id
+                where sri.return_id = sr.id) as items
+         from sale_returns sr left join users u on u.id = sr.created_by where sr.sale_id = $1 order by sr.created_at`,
+      [id],
+    ),
+    query(`select id, cheque_number, bank_name, cheque_date, amount, status from cheques where sale_id = $1`, [id]),
+    getCompanyProfile(),
+  ]);
+  return { ...sale, items, payments, returns, cheques, company };
+}
+
+router.get('/:id', requirePermission('sales.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const sale = await loadSale(parse(uuidParam, req.params.id));
+  assertBranchAccess(auth, sale.branch_id);
+  res.json({ data: sale });
+});
+
+const REFUND_METHODS = ['cash', 'card', 'upi', 'bank_transfer', 'other'] as const;
+
+router.post('/:id/void', requirePermission('sales.delete'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const body = parse(z.object({
+    reason: z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500),
+    refund_method: z.enum(REFUND_METHODS).default('cash'),
+  }), req.body);
+  const rules = await getBusinessRules();
+
+  await withTransaction(async (client) => {
+    const sale = await queryOne<{
+      branch_id: string; status: string; invoice_number: string; sale_date: string; paid_amount: number; customer_id: string | null; age_hours: number;
+    }>(
+      `select branch_id, status, invoice_number, sale_date, paid_amount, customer_id,
+              extract(epoch from now() - sale_date) / 3600 as age_hours
+         from sales where id = $1 for update`,
+      [id],
+      client,
+    );
+    if (!sale) throw notFound('Sale not found');
+    assertBranchAccess(auth, sale.branch_id);
+    if (sale.status !== 'completed') throw conflict('Only sales without returns can be cancelled. Use a return instead.');
+    if (rules.sale_void_window_hours !== null && sale.age_hours > rules.sale_void_window_hours) {
+      throw forbidden(`Sales can only be cancelled within ${rules.sale_void_window_hours} hour(s). Process a return instead.`);
+    }
+
+    const items = await query<{ product_id: string; quantity: number; unit_cost: number }>(
+      `select product_id, quantity, unit_cost from sale_items where sale_id = $1`, [id], client,
+    );
+    await applyStockChanges(client, items.map((item) => ({
+      branchId: sale.branch_id, productId: item.product_id, change: item.quantity, type: 'sale_void' as const,
+      userId: auth.user.id, referenceType: 'sale', referenceId: id, notes: `Cancelled ${sale.invoice_number}`, unitCost: item.unit_cost,
+    })));
+    await client.query(
+      `update sales set status = 'void', void_reason = $2, voided_by = $3, voided_at = now() where id = $1`,
+      [id, body.reason, auth.user.id],
+    );
+    await client.query(`update cheques set status = 'cancelled', notes = coalesce(notes || ' · ', '') || 'Sale cancelled'
+                          where sale_id = $1 and status in ('received', 'deposited')`, [id]);
+    if (sale.paid_amount > 0) {
+      await recordPayment(client, {
+        branchId: sale.branch_id, direction: 'out', partyType: sale.customer_id ? 'customer' : 'other', customerId: sale.customer_id,
+        saleId: id, amount: sale.paid_amount, method: body.refund_method, userId: auth.user.id,
+        notes: `Refund for cancelled sale ${sale.invoice_number}`,
+      });
+    } else {
+      await recomputeSale(client, id);
+    }
+    await logActivity(req, {
+      userId: auth.user.id, action: 'sale.voided', entityType: 'sale', entityId: id, branchId: sale.branch_id,
+      details: { invoice: sale.invoice_number, reason: body.reason, refunded: sale.paid_amount },
+    }, client);
+    await notifyAdminsAndBranch({
+      type: 'warning', title: 'Sale cancelled', message: `${sale.invoice_number} was cancelled: ${body.reason}`,
+      link: `/sales?id=${id}`, branchId: sale.branch_id,
+    }, { excludeUserId: auth.user.id }, client);
+  });
+  res.json({ data: await loadSale(id) });
+});
+
+const returnSchema = z.object({
+  items: z.array(z.object({
+    sale_item_id: z.uuid(),
+    quantity: z.coerce.number().int().positive().max(10_000),
+  })).min(1, 'Select at least one item to return'),
+  reason: z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500),
+  restock: z.boolean().default(true),
+  refund_method: z.enum(REFUND_METHODS).default('cash'),
+});
+
+router.post('/:id/returns', requirePermission('sales.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const body = parse(returnSchema, req.body);
+  const rules = await getBusinessRules();
+
+  const result = await withTransaction(async (client) => {
+    const sale = await queryOne<{
+      branch_id: string; status: string; invoice_number: string; total_amount: number; refunded_amount: number;
+      paid_amount: number; customer_id: string | null; age_days: number;
+    }>(
+      `select branch_id, status, invoice_number, total_amount, refunded_amount, paid_amount, customer_id,
+              extract(epoch from now() - sale_date) / 86400 as age_days
+         from sales where id = $1 for update`,
+      [id],
+      client,
+    );
+    if (!sale) throw notFound('Sale not found');
+    assertBranchAccess(auth, sale.branch_id);
+    if (sale.status === 'void' || sale.status === 'returned') throw conflict(`This sale is already ${sale.status === 'void' ? 'cancelled' : 'fully returned'}`);
+    if (rules.return_window_days !== null && sale.age_days > rules.return_window_days) {
+      throw forbidden(`Returns are only accepted within ${rules.return_window_days} day(s) of the sale`);
+    }
+
+    const lines = await query<{ id: string; product_id: string; quantity: number; returned_quantity: number; line_total: number; tax_amount: number; unit_cost: number }>(
+      `select id, product_id, quantity, returned_quantity, line_total, tax_amount, unit_cost from sale_items where sale_id = $1 for update`,
+      [id],
+      client,
+    );
+    let value = 0;
+    let tax = 0;
+    let cost = 0;
+    const prepared = body.items.map((item) => {
+      const line = lines.find((l) => l.id === item.sale_item_id);
+      if (!line) throw badRequest('An item does not belong to this sale');
+      if (item.quantity > line.quantity - line.returned_quantity) {
+        throw conflict(`Only ${line.quantity - line.returned_quantity} unit(s) of an item can still be returned`);
+      }
+      const amounts = prorate(line, item.quantity);
+      value = round2(value + amounts.amount);
+      tax = round2(tax + amounts.tax);
+      if (body.restock) cost = round2(cost + amounts.cost);
+      return { line, quantity: item.quantity, ...amounts };
+    });
+
+    const newRefunded = round2(sale.refunded_amount + value);
+    const cashBack = round2(Math.max(0, sale.paid_amount - (sale.total_amount - newRefunded)));
+    const number = await nextDocumentNumber(client, sale.branch_id, 'RET');
+    const saleReturn = await queryOne<{ id: string }>(
+      `insert into sale_returns (branch_id, sale_id, return_number, return_value, refund_amount, refund_method, reason, restock, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
+      [sale.branch_id, id, number, value, cashBack, cashBack > 0 ? body.refund_method : null, body.reason, body.restock, auth.user.id],
+      client,
+    );
+    if (!saleReturn) throw new Error('Return insert failed');
+
+    for (const item of prepared) {
+      await client.query(
+        `insert into sale_return_items (return_id, sale_item_id, quantity, amount, tax_amount) values ($1,$2,$3,$4,$5)`,
+        [saleReturn.id, item.line.id, item.quantity, item.amount, item.tax],
+      );
+      await client.query(`update sale_items set returned_quantity = returned_quantity + $2 where id = $1`, [item.line.id, item.quantity]);
+    }
+    if (body.restock) {
+      await applyStockChanges(client, prepared.map((item) => ({
+        branchId: sale.branch_id, productId: item.line.product_id, change: item.quantity, type: 'sale_return' as const,
+        userId: auth.user.id, referenceType: 'sale_return', referenceId: saleReturn.id, notes: `${number} for ${sale.invoice_number}`,
+        unitCost: item.line.unit_cost,
+      })));
+    }
+
+    const remaining = await queryOne<{ open: number }>(
+      `select coalesce(sum(quantity - returned_quantity), 0)::int as open from sale_items where sale_id = $1`, [id], client,
+    );
+    await client.query(
+      `update sales set refunded_amount = $2, refunded_tax = refunded_tax + $3, cost_amount = greatest(cost_amount - $4, 0),
+              status = $5 where id = $1`,
+      [id, newRefunded, tax, cost, (remaining?.open ?? 0) === 0 ? 'returned' : 'partially_returned'],
+    );
+    if (cashBack > 0) {
+      await recordPayment(client, {
+        branchId: sale.branch_id, direction: 'out', partyType: sale.customer_id ? 'customer' : 'other', customerId: sale.customer_id,
+        saleId: id, amount: cashBack, method: body.refund_method, userId: auth.user.id, reference: number,
+        notes: `Refund ${number} for ${sale.invoice_number}`,
+      });
+    } else {
+      await recomputeSale(client, id);
+    }
+    await logActivity(req, {
+      userId: auth.user.id, action: 'sale.returned', entityType: 'sale', entityId: id, branchId: sale.branch_id,
+      details: { invoice: sale.invoice_number, return_number: number, value, refund: cashBack, restock: body.restock, reason: body.reason },
+    }, client);
+    return { return_number: number, return_value: value, refund_amount: cashBack };
+  });
+  res.status(201).json({ data: { ...result, sale: await loadSale(id) } });
+});
+
+export default router;

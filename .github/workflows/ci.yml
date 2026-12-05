@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Typecheck, lint & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+      - run: npm --prefix apps/api ci
+      - run: npm --prefix apps/web ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  integration:
+    name: API integration (PostgreSQL)
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: amber_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d amber_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgres://ci:ci@localhost:5432/amber_ci
+      CLIENT_ORIGIN: http://localhost:5173
+      ALERT_SCAN_INTERVAL_MINUTES: 0
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Apply migrations (twice, to prove idempotency)
+        run: npm run db:migrate:prod && npm run db:migrate:prod
+      - name: Provision throw-away CI users
+        run: |
+          PW="ci-$(openssl rand -hex 12)1"
+          cat > "$RUNNER_TEMP/users.json" <<JSON
+          { "users": [
+            { "role": "super_admin", "fullName": "CI Owner", "email": "owner@ci.invalid", "username": "ci_owner", "password": "$PW" },
+            { "role": "admin",       "fullName": "CI Admin", "email": "admin@ci.invalid", "username": "ci_admin", "password": "$PW" }
+          ] }
+          JSON
+          npm run users:provision:prod -- "$RUNNER_TEMP/users.json"
+      - name: Start API
+        run: |
+          node dist/server.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:4000/api/ready && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - name: RBAC portal tests
+        run: node tests/e2e/rbac-portals.e2e.mjs "$RUNNER_TEMP/users.json"
+      - name: API log
+        if: always()
+        run: cat "$RUNNER_TEMP/api.log" || true
