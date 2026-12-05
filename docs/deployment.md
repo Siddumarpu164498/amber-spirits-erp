@@ -1,5 +1,33 @@
 # Deployment guide
 
+## Recommended — Render (Blueprint)
+
+`render.yaml` sets up two resources:
+- **`amber-spirits-db`**: PostgreSQL 16, which holds both data and uploaded files.
+- **`amber-spirits-erp`**: one Node service that serves the API and the built web app on the same domain.
+
+1. Render dashboard → **New → Blueprint** → choose this repository → **Apply**.
+2. When prompted, fill in:
+   - `CLIENT_ORIGIN`: the service URL, e.g. `https://amber-spirits-erp.onrender.com`, or your custom domain
+   - `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`: Gmail sending details (use an App Password)
+3. Render generates `PUBLIC_SIGNING_SECRET`, wires `DATABASE_URL` to the database, builds both apps, runs migrations (pre-deploy) and starts the service. Every push to `main` deploys again.
+
+**Moving existing data into Render** (one time, from a Windows terminal):
+1. Render → `amber-spirits-db` → **Networking**: add your public IP to the allow list. Then copy the **External Database URL**.
+2. Export the local database:
+   ```
+   "C:\Program Files\PostgreSQL\15\bin\pg_dump.exe" -Fc --no-owner -d "postgres://amber_app:<pw>@localhost:5432/amber_spirits" -f amber.dump
+   ```
+3. Load it into Render:
+   ```
+   "C:\Program Files\PostgreSQL\15\bin\pg_restore.exe" --clean --if-exists --no-owner -d "<External Database URL>" amber.dump
+   ```
+4. Remove your IP from the allow list again, and delete `amber.dump`.
+
+**pgAdmin.** Register a new server with the External Database URL's host, port, user and password, and set *SSL mode* to `require`. Your IP must be on the allow list while you're connected.
+
+**Free plans** (demo only): change both plans to `free`. Free services don't support `preDeployCommand`, so move migrations into the start command, as described in the comments of `render.yaml`. Free databases are deleted after about 30 days.
+
 ## Option A — Docker Compose (single server)
 
 ```bash
@@ -32,7 +60,7 @@ Put TLS in front of `web`, using Caddy, Traefik, a cloud load balancer or Cloudf
   3. Start with `node dist/server.js`.
   4. Health checks: `GET /api/health` (liveness) and `GET /api/ready` (readiness).
 - **Web.** Build with `npm --prefix apps/web run build` and serve `apps/web/dist` from a static host or CDN. Route `/api/*` to the API on the **same domain**, for example with the nginx config in `infra/nginx/`.
-- **Files.** Configure Supabase Storage (`SUPABASE_*`). If you use local disk instead, mount a persistent volume at `UPLOADS_DIR`.
+- **Files.** Uploaded images and documents are stored in PostgreSQL (`stored_files`), so they are covered by database backups and need no extra service.
 
 ## Production checklist
 

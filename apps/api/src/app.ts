@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
@@ -6,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { clientOrigins, env, isProduction } from './config/env.js';
+import { apiRoot } from './config/paths.js';
 import { pool } from './db/pool.js';
 import { authenticate } from './middleware/auth.js';
 import { requireCsrfHeader } from './middleware/csrf.js';
@@ -42,7 +44,7 @@ import unitsRoutes from './modules/units/units.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import vehicleRoutes, { gpsIngestRouter } from './modules/vehicles/vehicles.routes.js';
 import websiteRoutes from './modules/website/website.routes.js';
-import { readLocalPublicFile, usesLocalStorage } from './services/storage.service.js';
+import { readPublicFile } from './services/storage.service.js';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
@@ -72,7 +74,27 @@ export function createApp() {
 
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Allows exactly what the web app loads: Google Fonts and OpenStreetMap tiles. Images may also
+      // be any https URL, because website content can reference external pictures.
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+          connectSrc: ["'self'"],
+          workerSrc: ["'self'", 'blob:'],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'self'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+        },
+      },
+    }),
+  );
   app.use(cors({ origin: clientOrigins, credentials: true }));
   app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
   app.use(cookieParser());
@@ -91,25 +113,21 @@ export function createApp() {
     }
   });
 
-  // Development-only stand-in for Supabase public storage (product images, avatars).
-  if (usesLocalStorage()) {
-    app.get(/^\/api\/files\/public\/(.+)$/, async (req, res) => {
-      const objectPath = decodeURIComponent((req.params as unknown as string[])[0] ?? '');
-      const type = CONTENT_TYPES[path.extname(objectPath).toLowerCase()];
-      if (!type) {
-        res.status(404).end();
-        return;
-      }
-      const file = await readLocalPublicFile(objectPath).catch(() => null);
-      if (!file) {
-        res.status(404).end();
-        return;
-      }
-      res.setHeader('Content-Type', type);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      res.send(file);
-    });
-  }
+  // Public images (products, website, avatars) stored in PostgreSQL (stored_files).
+  // Only image types are ever served here, so an uploaded file can never be rendered as HTML/script.
+  app.get(/^\/api\/files\/public\/(.+)$/, async (req, res) => {
+    const objectPath = decodeURIComponent((req.params as unknown as string[])[0] ?? '');
+    const type = CONTENT_TYPES[path.extname(objectPath).toLowerCase()];
+    const file = type ? await readPublicFile(objectPath) : null;
+    if (!file) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', type!);
+    // File names are random UUIDs and never overwritten, so browsers may cache them indefinitely.
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(file.buffer);
+  });
 
   // GPS devices / provider webhooks authenticate with an API key, not a browser session.
   app.use('/api/gps', gpsIngestRouter);
@@ -165,8 +183,36 @@ export function createApp() {
   api.use(secured);
 
   app.use('/api', api);
+  if (env.WEB_DIST_DIR) serveWebApp(app, path.resolve(apiRoot, env.WEB_DIST_DIR));
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
+}
+
+/**
+ * Serves the built React app (admin portal at /, customer site at /site) from the same origin
+ * as the API, so the httpOnly session cookie needs no cross-site configuration.
+ */
+function serveWebApp(app: express.Express, webDist: string) {
+  const indexHtml = path.join(webDist, 'index.html');
+  if (!existsSync(indexHtml)) {
+    console.error(`WEB_DIST_DIR is set but ${indexHtml} does not exist — build apps/web first.`);
+    return;
+  }
+  console.info('Serving web app from', webDist);
+
+  // Hashed bundles never change, so browsers may cache them for a year.
+  app.use('/assets', express.static(path.join(webDist, 'assets'), { immutable: true, maxAge: '1y' }));
+  // A missing bundle must 404, never fall through to index.html (that would break with a MIME error).
+  app.use('/assets', (_req, res) => {
+    res.status(404).end();
+  });
+  app.use(express.static(webDist, { index: false, maxAge: '1h' }));
+
+  // Client-side routes: any other GET that is not an API call gets the SPA shell.
+  app.get(/^(?!\/api(\/|$)).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(indexHtml);
+  });
 }

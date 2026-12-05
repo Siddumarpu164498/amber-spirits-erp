@@ -7,7 +7,7 @@ Multi-branch ERP for a spirits manufacturer and distributor: a role-based admin 
 | **Web** | React 19 · Vite 8 · TypeScript · Tailwind 4 · React Router 7 · Recharts · Leaflet |
 | **API** | Node.js · Express 5 · TypeScript · Zod · session auth with RBAC |
 | **Database** | PostgreSQL 16 (embedded PGlite for zero-setup local development) |
-| **Delivery** | Docker (API + nginx web + Postgres) · GitHub Actions CI |
+| **Delivery** | Render Blueprint (`render.yaml`) · Docker (API + nginx web + Postgres) · GitHub Actions CI |
 
 ## Modules
 

@@ -92,11 +92,7 @@ router.get('/:id/download', async (req, res) => {
   const doc = await loadDocument(parse(uuidParam, req.params.id));
   await authorize(req, doc.entity_type, doc.entity_id, false);
   const file = await readDocument(doc.file_path);
-  if ('url' in file) {
-    res.redirect(file.url);
-    return;
-  }
-  res.setHeader('Content-Type', doc.mime_type ?? 'application/octet-stream');
+  res.setHeader('Content-Type', doc.mime_type ?? file.mimeType);
   res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.file_name)}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.send(file.buffer);

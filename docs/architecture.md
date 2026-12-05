@@ -4,13 +4,14 @@
 Browser ──► nginx (web container)
              ├── /            static SPA: admin portal (React)
              ├── /site        customer website (same bundle, or a site-only build)
-             └── /api/*  ──►  API (Express, Node 22) ──► PostgreSQL 16
+             └── /api/*  ──►  API (Express, Node 22) ──► PostgreSQL 16 (data + uploaded files)
                                    │                      ▲
-                                   ├── Supabase Storage   │ migrations (one-shot job)
-                                   ├── SMTP               │
+                                   ├── SMTP               │ migrations (one-shot job)
                                    └── background jobs: alert scanner, website cache sync
 GPS devices ──► /api/gps/ingest (API-key auth)
 ```
+
+Uploaded images and documents are stored in PostgreSQL (`stored_files`), so a single database backup covers both data and files.
 
 ## API (`apps/api`)
 
@@ -34,7 +35,7 @@ GPS devices ──► /api/gps/ingest (API-key auth)
   - `ledger`, `finance`
   - `alerts`: scheduled scans
   - `notification`, `activity`: audit trail
-  - `storage`, `mail`
+  - `storage`: uploaded files in PostgreSQL; `mail`
 - **Database.** `src/db/pool.ts` exposes `query`, `queryOne` and `withTransaction` over node-postgres. In development, when `DATABASE_URL` is empty, it uses embedded PGlite. Production requires real PostgreSQL.
 - **Health.** `GET /api/health` (liveness) and `GET /api/ready` (database reachable).
 - **Shutdown.** On SIGTERM the API stops background jobs, drains HTTP connections and closes the pool, with a forced exit after `SHUTDOWN_TIMEOUT_MS`.

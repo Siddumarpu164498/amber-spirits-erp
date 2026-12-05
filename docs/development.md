@@ -32,6 +32,7 @@ npm run dev
 | Suite | Command | Needs |
 |---|---|---|
 | RBAC portals | `node apps/api/tests/e2e/rbac-portals.e2e.mjs ops/users.local.json` | running API |
+| File storage (uploads in PostgreSQL) | `node apps/api/tests/e2e/file-storage.e2e.mjs ops/users.local.json` | running API with at least one product and vehicle |
 | Full API e2e | `npm --prefix apps/api run test:e2e` | running API + `E2E_*` vars |
 | Finance e2e | `npm --prefix apps/api run test:e2e:finance` | running API + `E2E_*` vars + `data/` fixtures |
 | Excel smoke | `npm --prefix apps/api run test:smoke` | running API + `ADMIN_*` vars |

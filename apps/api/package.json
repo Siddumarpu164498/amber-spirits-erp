@@ -2,7 +2,7 @@
   "name": "@amber-spirits/api",
   "version": "1.0.0",
   "private": true,
-  "description": "Amber Spirits ERP \u2014 REST API (Express 5, TypeScript, PostgreSQL)",
+  "description": "Amber Spirits ERP — REST API (Express 5, TypeScript, PostgreSQL)",
   "type": "module",
   "main": "dist/server.js",
   "scripts": {
@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
-    "@supabase/supabase-js": "^2.119.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

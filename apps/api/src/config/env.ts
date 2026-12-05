@@ -48,11 +48,14 @@ const schema = z
       .default('Asia/Kolkata'),
 
     // -- Storage ---------------------------------------------------------
-    /** Local file storage root (relative to apps/api). Mount a persistent volume here in containers. */
+    // Uploaded images and documents are stored in PostgreSQL (stored_files).
+    /** Scratch folder for large Excel imports while they are processed (relative to apps/api). */
     UPLOADS_DIR: z.string().default('uploads'),
-    SUPABASE_URL: z.string().optional().default(''),
-    SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
-    SUPABASE_STORAGE_BUCKET: z.string().default('wine-shop-media'),
+    /**
+     * Built web app (apps/web/dist) to serve from this API, relative to apps/api — e.g. ../web/dist.
+     * Empty = API only (local dev uses the Vite dev server; Docker uses nginx).
+     */
+    WEB_DIST_DIR: z.string().optional().default(''),
 
     // -- Sessions & security ---------------------------------------------
     SESSION_COOKIE_NAME: z.string().default('wsm_session'),
