@@ -1,4 +1,4 @@
-import { MapPinned, Navigation, Radio, Square } from 'lucide-react'
+import { Clock, MapPinned, Navigation, Radio, Route, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +12,9 @@ import { errorMessage } from '@/lib/api'
 import { formatDateTime, timeAgo } from '@/lib/format'
 import { vehicleService } from '@/services/vehicle.service'
 import type { VehicleTrip } from '@/types/vehicles'
-import { distanceMeters } from './mapHelpers'
+import { Marker } from 'react-leaflet'
+import { directionsUrl, distanceMeters, formatKm, formatMinutes, MAP_COLORS, point, routeProgress, vehicleDivIcon, type LatLng } from './mapHelpers'
+import { MapLegend, MapView, TripLayers } from './map/MapView'
 
 type ShareStatus = 'idle' | 'requesting' | 'sharing' | 'denied' | 'unavailable' | 'error'
 
@@ -53,6 +55,7 @@ export function DriverModeTab() {
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle')
   const [lastSentAt, setLastSentAt] = useState<string | null>(null)
   const [lastError, setLastError] = useState<string | null>(null)
+  const [myPos, setMyPos] = useState<LatLng | null>(null)
   const watchId = useRef<number | null>(null)
   const lastPush = useRef<{ at: number; lat: number; lng: number } | null>(null)
   const vehicleIdRef = useRef<string | null>(null)
@@ -90,6 +93,7 @@ export function DriverModeTab() {
     if (!vehicleId) return
     const lat = pos.coords.latitude
     const lng = pos.coords.longitude
+    setMyPos({ lat, lng })
     const now = Date.now()
     const prev = lastPush.current
     if (prev) {
@@ -204,7 +208,7 @@ export function DriverModeTab() {
           />
         ) : (
           <div className="space-y-4">
-            <TripCard trip={activeTrip} registration={activeVehicle.registration_number} />
+            <TripCard trip={activeTrip} registration={activeVehicle.registration_number} myPos={myPos} />
 
             <div className="rounded-2xl border border-zinc-100 bg-zinc-50/60 p-4 text-sm dark:border-white/5 dark:bg-white/[0.02]">
               <p className="font-medium text-zinc-900 dark:text-white">What is shared</p>
@@ -247,18 +251,66 @@ export function DriverModeTab() {
   )
 }
 
-function TripCard({ trip, registration }: { trip: VehicleTrip; registration: string }) {
+function TripCard({ trip, registration, myPos }: { trip: VehicleTrip; registration: string; myPos: LatLng | null }) {
+  const map = useAsync(() => vehicleService.tripMap(trip.id), [trip.id])
+  const a = point(trip.start_lat, trip.start_lng)
+  const b = point(trip.dest_lat, trip.dest_lng)
+  const planned = map.data?.route?.geometry ?? null
+  const track = map.data?.track ?? []
+  const lastTrack = track.length ? { lat: track[track.length - 1].latitude, lng: track[track.length - 1].longitude } : null
+  const here = myPos ?? lastTrack
+  const progress = routeProgress(planned, here, b)
+  const eta = progress && trip.planned_duration_min && progress.totalKm ? (trip.planned_duration_min * progress.remainingKm) / progress.totalKm : null
+  const fit: [number, number][] = [...(planned ?? []), ...[a, b, here].filter((x): x is LatLng => !!x).map((x) => [x.lat, x.lng] as [number, number])]
+
   return (
-    <div className="rounded-2xl border border-zinc-100 p-4 dark:border-white/5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold text-zinc-900 dark:text-white">{trip.trip_number}</p>
-        <Badge tone={toneFor(trip.status)} dot>{humanize(trip.status)}</Badge>
+    <div className="overflow-hidden rounded-2xl border border-zinc-100 dark:border-white/5">
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-semibold text-zinc-900 dark:text-white">{trip.trip_number}</p>
+          <Badge tone={toneFor(trip.status)} dot>{humanize(trip.status)}</Badge>
+        </div>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{registration}</p>
+        <div className="mt-3 space-y-1.5 text-sm">
+          <p className="flex items-center gap-2">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: MAP_COLORS.source }}>A</span>
+            {trip.start_location}
+          </p>
+          <p className="flex items-center gap-2">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: MAP_COLORS.destination }}>B</span>
+            {trip.destination}
+          </p>
+        </div>
+        {trip.start_time && <p className="mt-2 text-xs text-zinc-500">Started {formatDateTime(trip.start_time)}</p>}
       </div>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{registration}</p>
-      <p className="mt-2 text-sm">
-        {trip.start_location} → {trip.destination}
-      </p>
-      {trip.start_time && <p className="mt-1 text-xs text-zinc-500">Started {formatDateTime(trip.start_time)}</p>}
+
+      {(a || b || here) && (
+        <MapView fit={fit} fitKey={`${trip.id}-${planned?.length ?? 0}-${here ? 'h' : ''}`} className="h-60" scrollWheelZoom={false}>
+          <TripLayers source={a} destination={b} sourceLabel={trip.start_location} destinationLabel={trip.destination} planned={planned} driven={track.map((p) => [p.latitude, p.longitude] as [number, number])} />
+          {here && <Marker position={[here.lat, here.lng]} icon={vehicleDivIcon({ status: 'on_trip', recorded_at: new Date().toISOString() }, true)} />}
+        </MapView>
+      )}
+
+      <div className="space-y-3 p-4">
+        {(progress || trip.planned_distance_km != null) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-700 dark:text-zinc-200">
+            {progress ? (
+              <span className="inline-flex items-center gap-1.5"><Route className="size-4 text-wine-600" /> {formatKm(progress.remainingKm)} to go</span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5"><Route className="size-4 text-wine-600" /> {formatKm(trip.planned_distance_km)} planned</span>
+            )}
+            {(eta ?? trip.planned_duration_min) != null && (
+              <span className="inline-flex items-center gap-1.5"><Clock className="size-4 text-wine-600" /> ~{formatMinutes(eta ?? trip.planned_duration_min)}</span>
+            )}
+          </div>
+        )}
+        <a href={directionsUrl(b ?? trip.destination, here ?? a ?? trip.start_location)} target="_blank" rel="noreferrer" className="block">
+          <Button className="w-full" icon={<Navigation className="size-4" />}>Navigate to destination</Button>
+        </a>
+        {(a || b) && (
+          <MapLegend items={[{ color: MAP_COLORS.planned, label: 'Planned route', dashed: true }, { color: MAP_COLORS.driven, label: 'Driven so far' }]} />
+        )}
+      </div>
     </div>
   )
 }

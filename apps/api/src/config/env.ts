@@ -76,6 +76,13 @@ const schema = z
 
     // -- Integrations & jobs ---------------------------------------------
     GPS_INGEST_API_KEY: optionalSecret(32, 'GPS_INGEST_API_KEY'),
+    // Maps for vehicle tracking: place search / reverse geocoding (Nominatim API) and road routes (OSRM API).
+    GEOCODER_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
+    GEOCODER_MIN_INTERVAL_MS: z.coerce.number().int().min(0).max(10_000).default(1100),
+    ROUTING_URL: z.string().url().default('https://router.project-osrm.org'),
+    ROUTING_PROFILE: z.string().regex(/^[a-z-]+$/).default('driving'),
+    GEO_COUNTRY_CODES: z.string().regex(/^([a-z]{2})(,[a-z]{2})*$|^$/).default('in'),
+    GEO_USER_AGENT: z.string().min(3).default('ERP-Fleet/1.0'),
     ALERT_SCAN_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
     PUBLIC_SIGNING_SECRET: optionalSecret(32, 'PUBLIC_SIGNING_SECRET'),
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),

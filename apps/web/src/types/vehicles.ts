@@ -88,6 +88,13 @@ export interface LiveVehicle {
   trip_number: string | null
   start_location: string | null
   destination: string | null
+  trip_started_at: string | null
+  start_lat: number | null
+  start_lng: number | null
+  dest_lat: number | null
+  dest_lng: number | null
+  planned_distance_km: number | null
+  planned_duration_min: number | null
 }
 
 export interface LiveVehiclesResult {
@@ -119,6 +126,12 @@ export interface VehicleTrip {
   distance_km: number | null
   status: TripStatus
   notes: string | null
+  start_lat: number | null
+  start_lng: number | null
+  dest_lat: number | null
+  dest_lng: number | null
+  planned_distance_km: number | null
+  planned_duration_min: number | null
   created_by: string | null
   created_at: string
   updated_at: string
@@ -135,6 +148,10 @@ export interface TripInput {
   purpose?: string | null
   start_location: string
   destination: string
+  start_lat?: number | null
+  start_lng?: number | null
+  dest_lat?: number | null
+  dest_lng?: number | null
   start_odometer?: number | null
   start_now?: boolean
   notes?: string | null
@@ -254,4 +271,35 @@ export interface VehicleDetail extends Vehicle {
   fuel: FuelLog[]
   maintenance: MaintenanceRecord[]
   stats: VehicleStats
+}
+
+/** A place picked for a trip: what people read, plus its position when known. */
+export interface Place {
+  label: string
+  short: string
+  lat: number
+  lng: number
+  kind?: 'branch' | 'recent' | 'search' | 'gps' | 'map'
+}
+
+export interface TripPlacesInput {
+  start_location: string
+  destination: string
+  start_lat: number | null
+  start_lng: number | null
+  dest_lat: number | null
+  dest_lng: number | null
+}
+
+export interface RoadRoute {
+  distance_km: number
+  duration_min: number
+  geometry: [number, number][]
+  provider: string
+}
+
+export interface TripMapData {
+  trip: VehicleTrip & { vehicle_status: VehicleStatus; driver_phone: string | null }
+  route: RoadRoute | null
+  track: { latitude: number; longitude: number; speed_kmh: number | null; heading: number | null; recorded_at: string }[]
 }

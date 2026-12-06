@@ -7,6 +7,10 @@ import type {
   LocationPointInput,
   MaintenanceInput,
   MaintenanceRecord,
+  Place,
+  RoadRoute,
+  TripMapData,
+  TripPlacesInput,
   TripInput,
   Vehicle,
   VehicleDetail,
@@ -54,6 +58,21 @@ export const vehicleService = {
   },
 
   createTrip: (body: TripInput) => send<{ id: string }>('post', '/vehicles/trips', body),
+
+  tripMap: (id: string) => get<TripMapData>(`/vehicles/trips/${id}/map`),
+
+  updateTripPlaces: (id: string, body: TripPlacesInput) =>
+    send<{ id: string; planned_distance_km: number | null; planned_duration_min: number | null }>('put', `/vehicles/trips/${id}/places`, body),
+
+  searchPlaces: (q: string, near?: { lat: number; lng: number } | null) =>
+    get<Place[]>('/vehicles/geo/search', { q, lat: near?.lat, lng: near?.lng }),
+
+  reversePlace: (lat: number, lng: number) => get<Place>('/vehicles/geo/reverse', { lat, lng }),
+
+  savedPlaces: (params: ListParams = {}) => get<Place[]>('/vehicles/geo/places', params),
+
+  roadRoute: (from: { lat: number; lng: number }, to: { lat: number; lng: number }) =>
+    get<RoadRoute>('/vehicles/geo/route', { from_lat: from.lat, from_lng: from.lng, to_lat: to.lat, to_lng: to.lng }),
 
   startTrip: (id: string, body: { start_odometer?: number | null } = {}) =>
     send<{ id: string }>('post', `/vehicles/trips/${id}/start`, body),

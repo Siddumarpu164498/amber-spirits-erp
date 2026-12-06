@@ -1,4 +1,4 @@
-import { MoreVertical, Play, Plus, Route, Square, XCircle } from 'lucide-react'
+import { Map as MapIcon, MapPinned, MoreVertical, Play, Plus, Route, Square, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DateRangeFilter, FilterBar, rangeParams, SearchInput, type DateRangeValue } from '@/components/data/Filters'
@@ -19,6 +19,9 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { vehicleService } from '@/services/vehicle.service'
 import type { TripInput, TripStatus, VehicleTrip } from '@/types/vehicles'
+import { formatKm, formatMinutes, MAP_COLORS } from './mapHelpers'
+import { EditTripPlacesModal, TripMapModal } from './map/TripMapModal'
+import { emptyPlace, TripPlacesEditor, type PlaceValue } from './map/TripPlacesEditor'
 
 export function TripsTab() {
   const { can } = useAuth()
@@ -45,6 +48,8 @@ export function TripsTab() {
   const [startTrip, setStartTrip] = useState<VehicleTrip | null>(null)
   const [endTrip, setEndTrip] = useState<VehicleTrip | null>(null)
   const [cancelTrip, setCancelTrip] = useState<VehicleTrip | null>(null)
+  const [mapTrip, setMapTrip] = useState<string | null>(null)
+  const [placesTrip, setPlacesTrip] = useState<VehicleTrip | null>(null)
 
   const canAct = (trip: VehicleTrip) =>
     isFleet || trip.driver_user_id === session.user.id
@@ -64,10 +69,23 @@ export function TripsTab() {
       key: 'route',
       header: 'Route',
       render: (row) => (
-        <div className="max-w-[220px]">
-          <p className="truncate">{row.start_location} → {row.destination}</p>
-          {row.purpose && <p className="truncate text-xs text-zinc-500">{row.purpose}</p>}
-        </div>
+        <button type="button" onClick={() => setMapTrip(row.id)} className="group block max-w-[260px] text-left" title="View on map">
+          <p className="flex items-center gap-1.5 truncate">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: MAP_COLORS.source }} />
+            <span className="truncate">{row.start_location}</span>
+          </p>
+          <p className="flex items-center gap-1.5 truncate">
+            <span className="size-2 shrink-0 rounded-full" style={{ background: MAP_COLORS.destination }} />
+            <span className="truncate">{row.destination}</span>
+          </p>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-wine-700 group-hover:underline dark:text-wine-300">
+            <MapIcon className="size-3" />
+            {row.planned_distance_km != null
+              ? `${formatKm(row.planned_distance_km)} · ~${formatMinutes(row.planned_duration_min)}`
+              : row.start_lat != null && row.dest_lat != null ? 'View on map' : 'Not on map yet'}
+            {row.purpose ? <span className="text-zinc-500"> · {row.purpose}</span> : null}
+          </p>
+        </button>
       ),
     },
     { key: 'driver', header: 'Driver', hideOnMobile: true, render: (row) => row.driver_name ?? '—' },
@@ -100,8 +118,9 @@ export function TripsTab() {
       key: 'actions',
       header: '',
       align: 'right',
-      render: (row) =>
-        canUpdate && canAct(row) && (row.status === 'planned' || row.status === 'in_progress') ? (
+      render: (row) => {
+        const active = canUpdate && canAct(row) && (row.status === 'planned' || row.status === 'in_progress')
+        return (
           <Dropdown
             className="w-48"
             trigger={({ toggle }) => (
@@ -112,17 +131,22 @@ export function TripsTab() {
           >
             {(close) => (
               <div className="py-1.5">
-                {row.status === 'planned' && (
+                <MenuItem icon={<MapIcon />} onClick={() => { close(); setMapTrip(row.id) }}>View on map</MenuItem>
+                {active && (
+                  <MenuItem icon={<MapPinned />} onClick={() => { close(); setPlacesTrip(row) }}>Edit route</MenuItem>
+                )}
+                {active && row.status === 'planned' && (
                   <MenuItem icon={<Play />} onClick={() => { close(); setStartTrip(row) }}>Start trip</MenuItem>
                 )}
-                {row.status === 'in_progress' && (
+                {active && row.status === 'in_progress' && (
                   <MenuItem icon={<Square />} onClick={() => { close(); setEndTrip(row) }}>End trip</MenuItem>
                 )}
-                <MenuItem icon={<XCircle />} danger onClick={() => { close(); setCancelTrip(row) }}>Cancel</MenuItem>
+                {active && <MenuItem icon={<XCircle />} danger onClick={() => { close(); setCancelTrip(row) }}>Cancel</MenuItem>}
               </div>
             )}
           </Dropdown>
-        ) : null,
+        )
+      },
     },
   ]
 
@@ -141,6 +165,7 @@ export function TripsTab() {
                   { key: 'destination', header: 'To' },
                   { key: 'driver_name', header: 'Driver' },
                   { key: 'status', header: 'Status' },
+                  { key: 'planned_distance_km', header: 'Planned km' },
                   { key: 'distance_km', header: 'Distance km' },
                   { key: 'fuel_cost', header: 'Fuel cost' },
                 ]}
@@ -225,6 +250,17 @@ export function TripsTab() {
         }}
       />
 
+      <TripMapModal tripId={mapTrip} onClose={() => setMapTrip(null)} canEditPlaces={canUpdate} onChanged={() => void reload()} />
+
+      <EditTripPlacesModal
+        trip={placesTrip}
+        onClose={() => setPlacesTrip(null)}
+        onSaved={() => {
+          setPlacesTrip(null)
+          void reload()
+        }}
+      />
+
       <CancelTripModal
         trip={cancelTrip}
         onClose={() => setCancelTrip(null)}
@@ -257,6 +293,8 @@ function CreateTripModal({ open, onClose, onSaved }: { open: boolean; onClose: (
     start_now: false,
     notes: '',
   })
+  const [source, setSource] = useState<PlaceValue>(emptyPlace())
+  const [destination, setDestination] = useState<PlaceValue>(emptyPlace())
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -279,8 +317,16 @@ function CreateTripModal({ open, onClose, onSaved }: { open: boolean; onClose: (
         notes: form.notes || null,
         driver_user_id: form.driver_user_id || null,
         start_odometer: form.start_odometer ?? null,
+        start_location: source.text.trim(),
+        destination: destination.text.trim(),
+        start_lat: source.lat,
+        start_lng: source.lng,
+        dest_lat: destination.lat,
+        dest_lng: destination.lng,
       })
       onSaved()
+      setSource(emptyPlace())
+      setDestination(emptyPlace())
       setForm({
         vehicle_id: '',
         driver_user_id: null,
@@ -304,7 +350,8 @@ function CreateTripModal({ open, onClose, onSaved }: { open: boolean; onClose: (
       open={open}
       onClose={onClose}
       title="Plan trip"
-      description="Assign a vehicle and route. Optionally start immediately."
+      description="Choose the vehicle, then set the source and destination on the map."
+      size="xl"
       locked={saving}
       footer={
         <>
@@ -315,6 +362,7 @@ function CreateTripModal({ open, onClose, onSaved }: { open: boolean; onClose: (
     >
       <div className="space-y-3">
         {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Vehicle"
           value={form.vehicle_id}
@@ -349,11 +397,20 @@ function CreateTripModal({ open, onClose, onSaved }: { open: boolean; onClose: (
           </Select>
         )}
         {!isFleet && (
-          <p className="text-xs text-zinc-500">You will be recorded as the driver unless a fleet manager assigns someone else.</p>
+          <p className="text-xs text-zinc-500 sm:self-end">You will be recorded as the driver unless a fleet manager assigns someone else.</p>
         )}
+        </div>
         <Input label="Purpose" value={form.purpose ?? ''} onChange={(e) => setForm((f) => ({ ...f, purpose: e.target.value }))} error={fields.purpose} />
-        <Input label="From" value={form.start_location} onChange={(e) => setForm((f) => ({ ...f, start_location: e.target.value }))} error={fields.start_location} required />
-        <Input label="Destination" value={form.destination} onChange={(e) => setForm((f) => ({ ...f, destination: e.target.value }))} error={fields.destination} required />
+        <TripPlacesEditor
+          source={source}
+          destination={destination}
+          branchId={selected?.branch_id ?? branch.branch_id ?? null}
+          errors={fields}
+          onChange={(next) => {
+            setSource(next.source)
+            setDestination(next.destination)
+          }}
+        />
         <Input
           label="Start odometer (km)"
           type="number"

@@ -11,6 +11,7 @@ import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/vali
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
+import { reversePlace, roadRoute, searchPlaces } from './geo.service.js';
 
 const router = Router();
 type Auth = ReturnType<typeof getAuth>;
@@ -91,7 +92,8 @@ router.get('/live', requirePermission('vehicles.view'), async (req, res) => {
   const rows = await query(
     `select v.id, v.registration_number, v.vehicle_type, v.status, v.gps_provider, v.gps_device_id, b.name as branch_name, du.full_name as driver_name,
             loc.latitude, loc.longitude, loc.speed_kmh, loc.heading, loc.accuracy_m, loc.recorded_at, loc.source,
-            tr.id as trip_id, tr.trip_number, tr.start_location, tr.destination
+            tr.id as trip_id, tr.trip_number, tr.start_location, tr.destination, tr.start_time as trip_started_at,
+            tr.start_lat, tr.start_lng, tr.dest_lat, tr.dest_lng, tr.planned_distance_km, tr.planned_duration_min
        from vehicles v join branches b on b.id = v.branch_id left join users du on du.id = v.driver_user_id
        left join lateral (select latitude, longitude, speed_kmh, heading, accuracy_m, recorded_at, source from vehicle_locations l
                            where l.vehicle_id = v.id order by recorded_at desc limit 1) loc on true
@@ -101,6 +103,64 @@ router.get('/live', requirePermission('vehicles.view'), async (req, res) => {
     [branchIds],
   );
   res.json({ data: rows, gps_ingest_enabled: Boolean(env.GPS_INGEST_API_KEY) });
+});
+
+
+// ---------------------------------------------------------------------
+// Maps: place search, reverse geocoding, saved places and road routes
+// (declared before '/:id' so these paths are not read as vehicle ids)
+// ---------------------------------------------------------------------
+
+const latSchema = z.coerce.number().min(-90).max(90);
+const lngSchema = z.coerce.number().min(-180).max(180);
+
+router.get('/geo/search', requirePermission('vehicles.view'), async (req, res) => {
+  const q = parse(z.object({ q: z.string().trim().max(200).default(''), lat: latSchema.optional(), lng: lngSchema.optional() }), req.query);
+  const near = q.lat != null && q.lng != null ? { lat: q.lat, lng: q.lng } : undefined;
+  res.json({ data: await searchPlaces(q.q, near) });
+});
+
+router.get('/geo/reverse', requirePermission('vehicles.view'), async (req, res) => {
+  const q = parse(z.object({ lat: latSchema, lng: lngSchema }), req.query);
+  const place = await reversePlace(q.lat, q.lng);
+  res.json({ data: place ?? { label: `${q.lat.toFixed(5)}, ${q.lng.toFixed(5)}`, short: `${q.lat.toFixed(5)}, ${q.lng.toFixed(5)}`, lat: q.lat, lng: q.lng } });
+});
+
+/** Quick picks: branches with a map position, and places used on recent trips. */
+router.get('/geo/places', requirePermission('vehicles.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const branchIds = resolveBranchFilter(auth, req.query.branch_id);
+  const [branches, recent] = await Promise.all([
+    query(
+      `select b.name || coalesce(' · ' || b.city, '') as short, b.name || ', ' || b.address_line || coalesce(', ' || b.city, '') as label,
+              wb.latitude as lat, wb.longitude as lng, 'branch' as kind
+         from branches b join website_branches wb on wb.branch_id = b.id
+        where wb.latitude is not null and ($1::uuid[] is null or b.id = any($1))
+        order by b.name`,
+      [branchIds],
+    ),
+    query(
+      `select distinct on (lower(place)) place as short, place as label, lat, lng, 'recent' as kind
+         from (
+           select start_location as place, start_lat as lat, start_lng as lng, created_at from vehicle_trips
+            where start_lat is not null and ($1::uuid[] is null or branch_id = any($1))
+           union all
+           select destination, dest_lat, dest_lng, created_at from vehicle_trips
+            where dest_lat is not null and ($1::uuid[] is null or branch_id = any($1))
+         ) p
+        order by lower(place), created_at desc
+        limit 30`,
+      [branchIds],
+    ),
+  ]);
+  res.json({ data: [...branches, ...recent] });
+});
+
+const pointPairSchema = z.object({ from_lat: latSchema, from_lng: lngSchema, to_lat: latSchema, to_lng: lngSchema });
+
+router.get('/geo/route', requirePermission('vehicles.view'), async (req, res) => {
+  const q = parse(pointPairSchema, req.query);
+  res.json({ data: await roadRoute({ lat: q.from_lat, lng: q.from_lng }, { lat: q.to_lat, lng: q.to_lng }) });
 });
 
 router.get('/:id', requirePermission('vehicles.view'), async (req, res) => {
@@ -242,16 +302,56 @@ router.get('/trips/list', requirePermission('vehicles.view'), async (req, res) =
   res.json({ ...result, range });
 });
 
+const optionalLat = z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().min(-90).max(90).nullable().optional());
+const optionalLng = z.preprocess((v) => (v === '' || v === undefined ? null : v), z.coerce.number().min(-180).max(180).nullable().optional());
+const tripCoordsShape = { start_lat: optionalLat, start_lng: optionalLng, dest_lat: optionalLat, dest_lng: optionalLng };
+
+function checkTripCoords(v: { start_lat?: number | null; start_lng?: number | null; dest_lat?: number | null; dest_lng?: number | null }, ctx: z.RefinementCtx) {
+  if ((v.start_lat == null) !== (v.start_lng == null)) ctx.addIssue({ code: 'custom', path: ['start_location'], message: 'Pick the start point again' });
+  if ((v.dest_lat == null) !== (v.dest_lng == null)) ctx.addIssue({ code: 'custom', path: ['destination'], message: 'Pick the destination again' });
+  if (v.start_lat != null && v.dest_lat != null && v.start_lat === v.dest_lat && v.start_lng === v.dest_lng) {
+    ctx.addIssue({ code: 'custom', path: ['destination'], message: 'Destination is the same place as the start' });
+  }
+}
+
+type TripCoords = { start_lat?: number | null; start_lng?: number | null; dest_lat?: number | null; dest_lng?: number | null };
+
+/** Road route between the trip's two points; null when either point is missing or the route service is down. */
+async function planRoute(c: TripCoords) {
+  if (c.start_lat == null || c.start_lng == null || c.dest_lat == null || c.dest_lng == null) return null;
+  try {
+    return await roadRoute({ lat: c.start_lat, lng: c.start_lng }, { lat: c.dest_lat, lng: c.dest_lng });
+  } catch (error) {
+    console.warn('Trip route not planned:', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+async function saveRoute(client: Parameters<Parameters<typeof withTransaction>[0]>[0], tripId: string, route: Awaited<ReturnType<typeof planRoute>>) {
+  await client.query(`update vehicle_trips set planned_distance_km = $2, planned_duration_min = $3 where id = $1`, [tripId, route?.distance_km ?? null, route?.duration_min ?? null]);
+  if (!route) {
+    await client.query(`delete from vehicle_trip_routes where trip_id = $1`, [tripId]);
+    return;
+  }
+  await client.query(
+    `insert into vehicle_trip_routes (trip_id, geometry, distance_km, duration_min, provider) values ($1, $2, $3, $4, $5)
+     on conflict (trip_id) do update set geometry = excluded.geometry, distance_km = excluded.distance_km,
+       duration_min = excluded.duration_min, provider = excluded.provider, created_at = now()`,
+    [tripId, JSON.stringify(route.geometry), route.distance_km, route.duration_min, route.provider],
+  );
+}
+
 const tripSchema = z.object({
   vehicle_id: z.guid('Select a vehicle'),
   driver_user_id: optionalUuid,
   purpose: nullableText(200),
   start_location: z.string().trim().min(2, 'Enter the start location').max(200),
   destination: z.string().trim().min(2, 'Enter the destination').max(200),
+  ...tripCoordsShape,
   start_odometer: optionalNumber,
   start_now: z.boolean().default(false),
   notes: nullableText(500),
-});
+}).superRefine(checkTripCoords);
 
 async function startTrip(client: Parameters<Parameters<typeof withTransaction>[0]>[0], tripId: string, vehicleId: string, odometer: number | null) {
   const vehicle = await queryOne<{ status: string }>(`select status from vehicles where id = $1 for update`, [vehicleId], client);
@@ -271,15 +371,19 @@ router.post('/trips', requirePermission('vehicles.update'), async (req, res) => 
   if (body.start_odometer != null && vehicle.odometer_km != null && body.start_odometer < vehicle.odometer_km) {
     throw badRequest(`Odometer cannot be lower than the last reading (${vehicle.odometer_km} km)`, { start_odometer: 'Too low' });
   }
+  const route = await planRoute(body);
   const id = await withTransaction(async (client) => {
     const number = await nextDocumentNumber(client, vehicle.branch_id, 'TRP');
     const row = await queryOne<{ id: string }>(
-      `insert into vehicle_trips (vehicle_id, branch_id, driver_user_id, trip_number, purpose, start_location, destination, start_odometer, notes, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-      [vehicle.id, vehicle.branch_id, driverId, number, body.purpose ?? null, body.start_location, body.destination, body.start_odometer ?? null, body.notes ?? null, auth.user.id],
+      `insert into vehicle_trips (vehicle_id, branch_id, driver_user_id, trip_number, purpose, start_location, destination, start_odometer, notes, created_by,
+                                  start_lat, start_lng, dest_lat, dest_lng)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id`,
+      [vehicle.id, vehicle.branch_id, driverId, number, body.purpose ?? null, body.start_location, body.destination, body.start_odometer ?? null, body.notes ?? null, auth.user.id,
+       body.start_lat ?? null, body.start_lng ?? null, body.dest_lat ?? null, body.dest_lng ?? null],
       client,
     );
     if (!row) throw new Error('Trip insert failed');
+    await saveRoute(client, row.id, route);
     if (body.start_now) await startTrip(client, row.id, vehicle.id, body.start_odometer ?? null);
     await logActivity(req, {
       userId: auth.user.id, action: body.start_now ? 'trip.started' : 'trip.planned', entityType: 'vehicle_trip', entityId: row.id,
@@ -297,6 +401,57 @@ async function loadTrip(id: string) {
   if (!trip) throw notFound('Trip not found');
   return trip;
 }
+
+/** Everything the trip map needs: both points, the planned road route and the GPS track driven so far. */
+router.get('/trips/:id/map', requirePermission('vehicles.view'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const trip = await queryOne<{ branch_id: string; vehicle_id: string }>(
+    `select t.*, v.registration_number, v.status as vehicle_status, u.full_name as driver_name, u.phone as driver_phone, b.name as branch_name,
+            round(extract(epoch from (coalesce(t.end_time, now()) - t.start_time)) / 60.0) as duration_minutes
+       from vehicle_trips t join vehicles v on v.id = t.vehicle_id join branches b on b.id = t.branch_id
+       left join users u on u.id = t.driver_user_id
+      where t.id = $1`,
+    [id],
+  );
+  if (!trip) throw notFound('Trip not found');
+  assertBranchAccess(auth, trip.branch_id);
+  const [route, track] = await Promise.all([
+    queryOne(`select geometry, distance_km, duration_min, provider from vehicle_trip_routes where trip_id = $1`, [id]),
+    query(
+      `select latitude, longitude, speed_kmh, heading, recorded_at from vehicle_locations where trip_id = $1 order by recorded_at limit 5000`,
+      [id],
+    ),
+  ]);
+  res.json({ data: { trip, route, track } });
+});
+
+const tripPlacesSchema = z.object({
+  start_location: z.string().trim().min(2, 'Enter the start location').max(200),
+  destination: z.string().trim().min(2, 'Enter the destination').max(200),
+  ...tripCoordsShape,
+}).superRefine(checkTripCoords);
+
+/** Set or correct a trip's source/destination (and re-plan its road route) while it is planned or running. */
+router.put('/trips/:id/places', requirePermission('vehicles.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const body = parse(tripPlacesSchema, req.body);
+  const trip = await loadTrip(id);
+  const vehicle = await loadVehicle(trip.vehicle_id);
+  assertDriverOrManager(auth, vehicle, trip.driver_user_id);
+  if (!['planned', 'in_progress'].includes(trip.status)) throw conflict(`This trip is already ${trip.status} and its route can no longer change`);
+  const route = await planRoute(body);
+  await withTransaction(async (client) => {
+    await client.query(
+      `update vehicle_trips set start_location = $2, destination = $3, start_lat = $4, start_lng = $5, dest_lat = $6, dest_lng = $7, updated_at = now() where id = $1`,
+      [id, body.start_location, body.destination, body.start_lat ?? null, body.start_lng ?? null, body.dest_lat ?? null, body.dest_lng ?? null],
+    );
+    await saveRoute(client, id, route);
+    await logActivity(req, { userId: auth.user.id, action: 'trip.route_updated', entityType: 'vehicle_trip', entityId: id, branchId: trip.branch_id, details: { trip: trip.trip_number, to: body.destination } }, client);
+  });
+  res.json({ data: { id, planned_distance_km: route?.distance_km ?? null, planned_duration_min: route?.duration_min ?? null } });
+});
 
 router.post('/trips/:id/start', requirePermission('vehicles.update'), async (req, res) => {
   const auth = getAuth(req);
