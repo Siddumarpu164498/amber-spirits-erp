@@ -21,6 +21,7 @@ const ENTITIES = {
   employee: { table: 'employees', module: 'employees' },
   receipt: { table: 'receipts', module: 'cheques' },
   payment: { table: 'payments', module: 'payments' },
+  compliance_document: { table: 'compliance_documents', module: 'compliance' },
 } as const;
 type EntityType = keyof typeof ENTITIES;
 const entityTypeSchema = z.enum(Object.keys(ENTITIES) as [EntityType, ...EntityType[]]);

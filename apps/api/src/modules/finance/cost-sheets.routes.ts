@@ -7,7 +7,7 @@ import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
-import { listFinanceRules, ruleWarnings } from './finance-rules.service.js';
+import { isRuleEnabled, listFinanceRules, ruleWarnings } from './finance-rules.service.js';
 
 const router = Router();
 
@@ -254,8 +254,9 @@ router.post('/:id/approve', requirePermission('cost_sheets.approve'), async (req
   if (sheet.status === 'approved') throw conflict('Already approved');
 
   const approvalRule = (await listFinanceRules()).find((r) => r.rule_key === 'cost_sheet_approval_policy');
-  if (!approvalRule?.confirmed_at) {
-    throw conflict('Cost sheet approval policy is not confirmed yet. Sheets remain in draft.');
+  // Approval needs the policy confirmed AND switched on (it can be confirmed as "disabled").
+  if (!isRuleEnabled(approvalRule)) {
+    throw conflict('Cost sheet approval is switched off in the finance rules. Sheets remain in draft.');
   }
 
   await query(

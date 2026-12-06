@@ -7,6 +7,7 @@ import { forbidden } from '../../lib/errors.js';
 import { parse } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { hasPermission } from '../../services/access.service.js';
 import { profitAndLoss } from '../../services/finance.service.js';
 
 const router = Router();
@@ -63,7 +64,7 @@ const REPORTS: Record<string, ReportDef> = {
             from sales s join branches b on b.id = s.branch_id where ${SALES_WHERE} group by 1, 2`,
   },
   branch_comparison: {
-    title: 'Branch comparison', group: 'Sales', permissions: ['reports.view'], orderBy: 'net_sales desc',
+    title: 'Branch comparison', group: 'Sales', permissions: ['reports.view', 'profit_loss.view'], orderBy: 'net_sales desc',
     columns: [
       { key: 'branch', label: 'Branch', type: 'text' }, { key: 'bills', label: 'Bills', type: 'number', total: true },
       { key: 'net_sales', label: 'Net sales', type: 'money', total: true }, { key: 'gross_profit', label: 'Gross profit', type: 'money', total: true },
@@ -291,7 +292,16 @@ const REPORTS: Record<string, ReportDef> = {
   },
 };
 
-const allowed = (auth: ReturnType<typeof getAuth>, def: ReportDef) => def.permissions.some((permission) => auth.permissions.has(permission));
+/**
+ * A report needs `reports.view` (access to the Reports module) AND access to the data it shows
+ * (e.g. profit_loss.view for P&L). Previously reports.view alone opened every report, so a Stock
+ * user could read profit, expense and employee reports.
+ */
+const allowed = (auth: ReturnType<typeof getAuth>, def: ReportDef) => {
+  if (!hasPermission(auth, 'reports.view')) return false;
+  const dataPermissions = def.permissions.filter((permission) => permission !== 'reports.view');
+  return dataPermissions.length === 0 || dataPermissions.some((permission) => hasPermission(auth, permission));
+};
 
 router.get('/', requirePermission('reports.view'), (req, res) => {
   const auth = getAuth(req);

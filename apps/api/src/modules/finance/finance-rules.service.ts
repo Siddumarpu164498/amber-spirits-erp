@@ -36,6 +36,8 @@ export function ruleWarnings(rules: FinanceRuleRow[]): string[] {
   const out: string[] = [];
   for (const rule of rules) {
     const v = rule.value_json ?? {};
+    // A rule confirmed as "manual" or "off" is a deliberate business decision, not a pending question.
+    if (rule.confirmed_at && (v.mode === 'manual' || v.mode === 'disabled')) continue;
     if (!rule.confirmed_at || v.enabled === false || v.mode === 'unconfirmed') {
       const msg = typeof v.warning === 'string' ? v.warning : `${rule.label} is not confirmed yet.`;
       out.push(msg);
@@ -58,4 +60,40 @@ export async function getRule(key: FinanceRuleKey): Promise<FinanceRuleRow | nul
     [key],
   );
   return rows[0] ?? null;
+}
+/** Modes each rule may be set to from the admin screen. */
+export const RULE_MODES: Record<FinanceRuleKey, readonly string[]> = {
+  closing_stock_formula: ['manual', 'with_transfer', 'without_transfer'],
+  wastage_percent_denominator: ['consumption', 'production', 'manual'],
+  b_transfer_semantics: ['outward', 'manual'],
+  wens_roadlines_import: ['disabled'],
+  cost_sheet_approval_policy: ['approve_and_lock', 'disabled'],
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Wastage % per the confirmed denominator rule. Returns undefined when the rule is off/manual
+ * (keep what the user typed) and null when it cannot be computed (no denominator).
+ */
+export function computeWastagePct(
+  rule: FinanceRuleRow | null | undefined,
+  line: { wastage_qty?: number | null; consumed_qty?: number | null; production_qty?: number | null },
+): number | null | undefined {
+  if (!isRuleEnabled(rule ?? undefined)) return undefined;
+  const mode = rule!.value_json?.mode;
+  if (mode !== 'consumption' && mode !== 'production') return undefined;
+  const denominator = Number(mode === 'consumption' ? line.consumed_qty : line.production_qty);
+  const wastage = Number(line.wastage_qty);
+  if (line.wastage_qty == null || !Number.isFinite(wastage) || !Number.isFinite(denominator) || denominator <= 0) return null;
+  return round2((wastage / denominator) * 100);
+}
+
+/** Per-line notes shown next to a material line, reflecting which rules are active. */
+export function lineCalcWarnings(closing: FinanceRuleRow | null, wastage: FinanceRuleRow | null): string[] {
+  const out: string[] = [];
+  const closingMode = closing?.confirmed_at ? closing.value_json?.mode : undefined;
+  if (!closingMode || closingMode === 'unconfirmed') out.push('Closing stock formula not confirmed — value saved as entered only.');
+  if (!wastage?.confirmed_at || wastage.value_json?.mode === 'unconfirmed') out.push('Wastage % is not auto-calculated.');
+  return out;
 }

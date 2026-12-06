@@ -22,6 +22,10 @@ const DepotWiseOutletPage = lazy(() =>
   import('@/pages/depot-wise-outlet/DepotWiseOutletPage').then((m) => ({ default: m.DepotWiseOutletPage })),
 )
 const UnitsPage = lazy(() => import('@/pages/units/UnitsPage').then((m) => ({ default: m.UnitsPage })))
+const BatchesPage = lazy(() => import('@/pages/batches/BatchesPage').then((m) => ({ default: m.BatchesPage })))
+const DepotSupplyPage = lazy(() => import('@/pages/depot-supply/DepotSupplyPage').then((m) => ({ default: m.DepotSupplyPage })))
+const SalesTargetsPage = lazy(() => import('@/pages/sales-targets/SalesTargetsPage').then((m) => ({ default: m.SalesTargetsPage })))
+const CompliancePage = lazy(() => import('@/pages/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })))
 const ProductsPage = lazy(() => import('@/pages/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
 const CategoriesPage = lazy(() => import('@/pages/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
 const InventoryPage = lazy(() => import('@/pages/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
@@ -132,6 +136,10 @@ export default function App() {
                       <Route path="/government" element={guarded('government.view', <GovernmentPage />)} />
                       <Route path="/depot-wise-outlet" element={guarded('depot_outlet.view', <DepotWiseOutletPage />)} />
                       <Route path="/units" element={guarded('units.view', <UnitsPage />)} />
+                      <Route path="/batches" element={guarded('batches.view', <BatchesPage />)} />
+                      <Route path="/depot-supply" element={guarded('depot_supply.view', <DepotSupplyPage />)} />
+                      <Route path="/sales-targets" element={guarded('sales_targets.view', <SalesTargetsPage />)} />
+                      <Route path="/compliance" element={guarded('compliance.view', <CompliancePage />)} />
                       <Route path="/products" element={guarded('products.view', <ProductsPage />)} />
                       <Route path="/categories" element={guarded('categories.view', <CategoriesPage />)} />
                       <Route path="/inventory" element={guarded('inventory.view', <InventoryPage />)} />

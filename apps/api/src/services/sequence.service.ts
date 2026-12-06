@@ -3,7 +3,7 @@ import { queryOne } from '../db/pool.js';
 import { businessPeriod } from '../lib/dates.js';
 import { notFound } from '../lib/errors.js';
 
-export type DocumentType = 'INV' | 'RET' | 'PO' | 'GRN' | 'TRF' | 'RCP' | 'TRP' | 'AUD';
+export type DocumentType = 'INV' | 'RET' | 'PO' | 'GRN' | 'TRF' | 'RCP' | 'TRP' | 'AUD' | 'DSP';
 
 /**
  * Returns the next gap-free document number for a branch, e.g. `DT01-INV-2611-0042`.

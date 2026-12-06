@@ -105,6 +105,35 @@ export async function runAlertScan() {
       link: `/vehicles?id=${m.vehicle_id}`, branchId: m.branch_id, dedupeKey: `maintenance:${m.id}`,
     });
   }
+
+  await scanComplianceExpiry(today).catch((error) => console.error('Compliance expiry scan failed', error));
+}
+
+/**
+ * Licence & Compliance Register: warns when a current (non-archived) licence enters its renewal window
+ * and again once it has expired. The dedupe key includes the expiry date, so editing the expiry or
+ * renewing (new row) re-arms the reminder while repeated scans stay silent.
+ */
+async function scanComplianceExpiry(today: string) {
+  const docs = await query<{ id: string; branch_id: string | null; title: string; reference_number: string | null; expires_on: string; days_left: number }>(
+    `select id, branch_id, title, reference_number, expires_on, (expires_on - $1::date)::int as days_left
+       from compliance_documents
+      where not is_archived and expires_on is not null and expires_on <= $1::date + renewal_lead_days`,
+    [today],
+  );
+  for (const d of docs) {
+    const expired = d.expires_on < today;
+    const label = d.reference_number ? `${d.title} (${d.reference_number})` : d.title;
+    await notifyAdminsAndBranch({
+      type: expired ? 'error' : 'warning',
+      title: expired ? 'Licence expired' : 'Licence renewal due',
+      message: expired
+        ? `${label} expired on ${d.expires_on}. Renew it and upload the new licence.`
+        : `${label} expires on ${d.expires_on} (${d.days_left === 0 ? 'today' : `in ${d.days_left} day${d.days_left === 1 ? '' : 's'}`}). Start the renewal.`,
+      link: `/compliance?id=${d.id}`, branchId: d.branch_id,
+      dedupeKey: `compliance_${expired ? 'expired' : 'expiring'}:${d.id}:${d.expires_on}`,
+    }, { roles: ['accountant'] });
+  }
 }
 
 let timer: NodeJS.Timeout | null = null;

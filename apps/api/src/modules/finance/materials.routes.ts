@@ -7,11 +7,18 @@ import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
-import { getRule, listFinanceRules, ruleWarnings } from './finance-rules.service.js';
+import {
+  computeWastagePct,
+  FINANCE_RULE_KEYS,
+  getRule,
+  lineCalcWarnings,
+  listFinanceRules,
+  RULE_MODES,
+  ruleWarnings,
+} from './finance-rules.service.js';
 
 const router = Router();
 
-const UNCONFIRMED_WARN = 'Stored as entered. Automatic totals are disabled until business rules are confirmed.';
 
 const lineSchema = z.object({
   period_id: z.guid(),
@@ -59,6 +66,25 @@ async function assertPeriodEditable(periodId: string) {
 }
 
 router.get('/rules', requirePermission('materials.view'), async (_req, res) => {
+  const rules = await listFinanceRules();
+  res.json({ data: rules, warnings: ruleWarnings(rules), modes: RULE_MODES });
+});
+
+/** Admins confirm or change a business rule (e.g. wastage % denominator) — no code change needed. */
+router.patch('/rules/:key', requirePermission('settings.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const key = parse(z.enum(FINANCE_RULE_KEYS), req.params.key);
+  const { mode } = parse(z.object({ mode: z.string().trim() }), req.body);
+  if (!RULE_MODES[key].includes(mode)) throw badRequest(`Unsupported mode for ${key}`, { mode: `Choose one of: ${RULE_MODES[key].join(', ')}` });
+  const enabled = mode !== 'manual' && mode !== 'disabled';
+  await query(
+    `update finance_business_rules
+        set value_json = (value_json - 'warning') || jsonb_build_object('mode', $2::text, 'enabled', $3::boolean),
+            confirmed_at = now(), confirmed_by = $4
+      where rule_key = $1`,
+    [key, mode, enabled, auth.user.id],
+  );
+  await logActivity(req, { userId: auth.user.id, action: 'finance.rule_changed', entityType: 'finance_business_rule', entityId: null, details: { key, mode } });
   const rules = await listFinanceRules();
   res.json({ data: rules, warnings: ruleWarnings(rules) });
 });
@@ -169,9 +195,10 @@ router.post('/lines', requirePermission('materials.create'), async (req, res) =>
 
   const closingRule = await getRule('closing_stock_formula');
   const wastageRule = await getRule('wastage_percent_denominator');
-  const warnings: string[] = [UNCONFIRMED_WARN];
-  if (!closingRule?.confirmed_at) warnings.push('Closing stock formula not confirmed — value saved as entered only.');
-  if (!wastageRule?.confirmed_at) warnings.push('Wastage % is not auto-calculated.');
+  const warnings = lineCalcWarnings(closingRule, wastageRule);
+  // Confirmed rule: wastage % is calculated, not typed (wastage ÷ consumption or production × 100).
+  const autoPct = computeWastagePct(wastageRule, body);
+  if (autoPct !== undefined) body.wastage_pct = autoPct;
 
   const id = randomUUID();
   const maxOrd = await queryOne<{ n: number }>(
@@ -243,14 +270,36 @@ router.patch('/lines/:id', requirePermission('materials.update'), async (req, re
     vals.push(value);
   }
   if (!sets.length) throw badRequest('No changes');
+
+  // Recalculate wastage % when any of its inputs change and the rule is confirmed.
+  const wastageRule = await getRule('wastage_percent_denominator');
+  const closingRule = await getRule('closing_stock_formula');
+  if (['wastage_qty', 'consumed_qty', 'production_qty', 'wastage_pct'].some((key) => key in body)) {
+    const current = await queryOne<{ wastage_qty: number | null; consumed_qty: number | null; production_qty: number | null }>(
+      `select wastage_qty, consumed_qty, production_qty from finance_material_stock_lines where id = $1`,
+      [id],
+    );
+    const merged = { ...current, ...body };
+    const autoPct = computeWastagePct(wastageRule, merged);
+    if (autoPct !== undefined) {
+      const index = sets.findIndex((set) => set.startsWith('wastage_pct ='));
+      if (index >= 0) vals[index] = autoPct;
+      else {
+        sets.push(`wastage_pct = $${p++}`);
+        vals.push(autoPct);
+      }
+    }
+  }
+
+  const warnings = lineCalcWarnings(closingRule, wastageRule);
   const warnParam = p++;
-  vals.push(JSON.stringify([UNCONFIRMED_WARN]));
+  vals.push(JSON.stringify(warnings));
   vals.push(id);
   await query(
     `update finance_material_stock_lines set ${sets.join(', ')}, calc_warnings = $${warnParam} where id = $${p}`,
     vals,
   );
-  res.json({ data: { updated: true }, warnings: [UNCONFIRMED_WARN] });
+  res.json({ data: { updated: true }, warnings });
 });
 
 router.delete('/lines/:id', requirePermission('materials.delete'), async (req, res) => {

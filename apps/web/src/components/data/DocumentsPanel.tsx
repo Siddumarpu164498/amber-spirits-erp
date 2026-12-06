@@ -8,7 +8,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { api, errorMessage, get, send, sendForm } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 
-export type DocumentEntity = 'supplier' | 'purchase' | 'cheque' | 'expense' | 'vehicle' | 'employee' | 'receipt' | 'payment'
+export type DocumentEntity = 'supplier' | 'purchase' | 'cheque' | 'expense' | 'vehicle' | 'employee' | 'receipt' | 'payment' | 'compliance_document'
 
 interface StoredDocument {
   id: string
