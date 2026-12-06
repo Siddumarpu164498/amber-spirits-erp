@@ -431,7 +431,7 @@ export function GovernmentPage() {
             />
             <Badge tone="wine">{periodLabel(year, month, day)}</Badge>
             {sheet.data?.report_id ? (
-              <Badge tone="success">Saved in MySQL</Badge>
+              <Badge tone="success">Saved</Badge>
             ) : (
               <Badge tone="neutral">Unsaved date</Badge>
             )}

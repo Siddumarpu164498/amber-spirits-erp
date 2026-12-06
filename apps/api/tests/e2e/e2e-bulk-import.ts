@@ -1,5 +1,5 @@
 /**
- * End-to-end bulk import test with actual MySQL row counts.
+ * End-to-end bulk import test with actual PostgreSQL row counts.
  * Usage: npx tsx scripts/e2e-bulk-import.ts [rows=10000]
  *
  * Does NOT claim success for 1,000,000 unless that count is requested and verified.

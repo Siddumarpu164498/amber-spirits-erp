@@ -134,8 +134,8 @@ async function main() {
         `select closing_stock from finance_material_stock_lines where id = $1`,
         [lineId],
       );
-      if (row && Number(row.closing_stock) === 99999) pass('MySQL persists material closing_stock');
-      else fail('MySQL material line', row);
+      if (row && Number(row.closing_stock) === 99999) pass('PostgreSQL persists material closing_stock');
+      else fail('PostgreSQL material line', row);
 
       await query(`update finance_material_stock_periods set status = 'locked' where id = $1`, [periodId]);
       const editLocked = await api(accountantJar, 'PATCH', `/finance/materials/lines/${lineId}`, { closing_stock: 1 });
@@ -190,8 +190,8 @@ async function main() {
         [csLineId],
       );
       if (dbLine && Number(dbLine.qty) === 4 && Number(dbLine.rate) === 67.7 && Number(dbLine.value_entered) === 271) {
-        pass('MySQL persists cost line qty/rate/value_entered');
-      } else fail('MySQL cost line values', dbLine);
+        pass('PostgreSQL persists cost line qty/rate/value_entered');
+      } else fail('PostgreSQL cost line values', dbLine);
     }
 
     const approve = await api(accountantJar, 'POST', `/finance/cost-sheets/${sheetId}/approve`, {});

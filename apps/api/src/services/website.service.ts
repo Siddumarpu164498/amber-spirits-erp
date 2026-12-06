@@ -212,7 +212,7 @@ let heartbeat: NodeJS.Timeout | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
 let stopped = false;
 
-/** MySQL has no LISTEN/NOTIFY — poll periodically and invalidate the public website cache. */
+/** Poll periodically and invalidate the public website cache (works the same on PostgreSQL and the embedded dev database). */
 export function startWebsiteSync() {
   stopped = false;
   pollTimer = setInterval(() => {
