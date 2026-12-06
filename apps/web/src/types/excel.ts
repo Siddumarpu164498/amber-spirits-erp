@@ -1,4 +1,6 @@
-export type ImportType = 'sales' | 'stock' | 'purchases' | 'expenses' | 'attendance' | 'payments' | 'suppliers'
+export type ImportType =
+  | 'sales' | 'stock' | 'purchases' | 'expenses' | 'attendance' | 'payments' | 'suppliers'
+  | 'products' | 'customers' | 'employees' | 'cheques' | 'vehicles' | 'fuel_logs' | 'maintenance' | 'batches' | 'sales_targets'
 
 export type ImportStatus =
   | 'previewed'

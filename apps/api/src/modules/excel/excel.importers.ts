@@ -1,69 +1,42 @@
 import { createHash } from 'node:crypto';
-import type { PoolClient } from '../../db/pool.js'
 import { query, queryOne } from '../../db/pool.js';
-import { businessToday } from '../../lib/dates.js';
 import { conflict } from '../../lib/errors.js';
 import { round2 } from '../../lib/paging.js';
-import type { AuthContext } from '../../types/auth.js';
 import { purchaseBalance, recordPayment, saleBalance } from '../../services/ledger.service.js';
 import { applyStockChanges } from '../../services/stock.service.js';
 import { createReceipt, insertPurchase, verifyReceipt } from '../purchases/purchases.service.js';
 import { createSale } from '../sales/sales.service.js';
-import type { FieldDef, MappedValues } from './excel.parse.js';
+import type { FieldDef } from './excel.parse.js';
+import { batchesImporter } from './importers/batches.importer.js';
+import { chequesImporter } from './importers/cheques.importer.js';
+import { customersImporter } from './importers/customers.importer.js';
+import { employeesImporter } from './importers/employees.importer.js';
+import { fuelLogsImporter } from './importers/fuel-logs.importer.js';
+import { maintenanceImporter } from './importers/maintenance.importer.js';
+import { productsImporter } from './importers/products.importer.js';
+import { salesTargetsImporter } from './importers/sales-targets.importer.js';
+import { vehiclesImporter } from './importers/vehicles.importer.js';
+import {
+  fail, GSTIN, markDuplicate, METHOD_OPTIONS, notInFuture, num, str, usable,
+  type ImportContext, type ImportOptions, type Importer, type WorkRow,
+} from './excel.importer-kit.js';
 
-export const IMPORT_TYPES = ['sales', 'stock', 'purchases', 'expenses', 'attendance', 'payments', 'suppliers'] as const;
+export type { ImportContext, ImportOptions, Importer, WorkRow };
+
+export const IMPORT_TYPES = [
+  'sales', 'stock', 'purchases', 'expenses', 'attendance', 'payments', 'suppliers',
+  'products', 'customers', 'employees', 'cheques', 'vehicles', 'fuel_logs', 'maintenance', 'batches', 'sales_targets',
+] as const;
 export type ImportType = (typeof IMPORT_TYPES)[number];
 
-export interface ImportOptions {
-  /** Sales: deduct branch stock for imported bills. */
-  update_stock?: boolean;
-  /** Purchases: record and verify the goods receipt so stock increases immediately. */
-  receive_and_verify?: boolean;
-  /** Expenses: import as pending (needs approval) or approved. */
-  expense_status?: 'pending' | 'approved';
-}
 
-export interface ImportContext {
-  branchId: string | null;
-  userId: string;
-  importId: string;
-  options: ImportOptions;
-  auth: AuthContext;
-}
 
-export interface WorkRow {
-  rowNumber: number;
-  values: MappedValues;
-  errors: string[];
-  status: 'valid' | 'invalid' | 'duplicate';
-  /** Explains why a row is a duplicate and what importing it with "update" would change. */
-  note?: string | null;
-  meta: Record<string, unknown>;
-}
 
-export interface Importer {
-  type: ImportType;
-  label: string;
-  description: string;
-  fields: FieldDef[];
-  branchRequired: boolean;
-  /** Whether duplicates can overwrite existing records (always behind explicit confirmation). */
-  supportsUpdate: boolean;
-  /** Rows sharing a key are validated and imported together (e.g. lines of one invoice). */
-  groupKey?: (row: WorkRow) => string;
-  check(ctx: ImportContext, rows: WorkRow[]): Promise<void>;
-  run(client: PoolClient, ctx: ImportContext, rows: WorkRow[], mode: 'insert' | 'update'): Promise<{ entityId: string; status: 'imported' | 'updated' }>;
-}
 
 // ---------------------------------------------------------------------
 // Shared helpers
 // ---------------------------------------------------------------------
 
-const str = (row: WorkRow, key: string) => (row.values[key] == null ? null : String(row.values[key]));
-const num = (row: WorkRow, key: string) => (row.values[key] == null ? null : Number(row.values[key]));
-const usable = (row: WorkRow) => row.status === 'valid' && row.errors.length === 0;
-const fail = (row: WorkRow, message: string) => { row.errors.push(message); row.status = 'invalid'; };
-const markDuplicate = (row: WorkRow, note: string) => { if (usable(row)) { row.status = 'duplicate'; row.note = note; } };
 
 const PRODUCT_FIELDS: FieldDef[] = [
   { key: 'sku', label: 'SKU', type: 'text', aliases: ['item code', 'product code', 'code'], maxLength: 60, help: 'SKU or barcode is required' },
@@ -91,15 +64,7 @@ async function resolveProducts(rows: WorkRow[]) {
   }
 }
 
-function notInFuture(row: WorkRow, key: string, label: string) {
-  const value = str(row, key);
-  if (value && value > businessToday()) fail(row, `${label} cannot be in the future`);
-}
 
-const METHOD_OPTIONS: Record<string, string> = {
-  cash: 'cash', card: 'card', credit_card: 'card', debit_card: 'card', upi: 'upi', gpay: 'upi', phonepe: 'upi', paytm: 'upi',
-  bank_transfer: 'bank_transfer', neft: 'bank_transfer', rtgs: 'bank_transfer', imps: 'bank_transfer', bank: 'bank_transfer', other: 'other',
-};
 
 /** Marks every row of a group invalid/duplicate when one row is, so groups are imported all-or-nothing. */
 export function propagateGroups(importer: Importer, rows: WorkRow[]) {
@@ -593,7 +558,6 @@ const paymentsImporter: Importer = {
 // Suppliers
 // ---------------------------------------------------------------------
 
-const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const suppliersImporter: Importer = {
   type: 'suppliers',
@@ -669,6 +633,15 @@ export const IMPORTERS: Record<ImportType, Importer> = {
   attendance: attendanceImporter,
   payments: paymentsImporter,
   suppliers: suppliersImporter,
+  products: productsImporter,
+  customers: customersImporter,
+  employees: employeesImporter,
+  cheques: chequesImporter,
+  vehicles: vehiclesImporter,
+  fuel_logs: fuelLogsImporter,
+  maintenance: maintenanceImporter,
+  batches: batchesImporter,
+  sales_targets: salesTargetsImporter,
 };
 
 /** Permission needed to import each data type (on top of excel.create). */
@@ -680,4 +653,13 @@ export const IMPORT_PERMISSIONS: Record<ImportType, string[]> = {
   attendance: ['attendance.update'],
   payments: ['payments.create'],
   suppliers: ['suppliers.create'],
+  products: ['products.create'],
+  customers: ['customers.create'],
+  employees: ['employees.create'],
+  cheques: ['cheques.create'],
+  vehicles: ['vehicles.create'],
+  fuel_logs: ['vehicles.update'],
+  maintenance: ['vehicles.create', 'vehicles.update'],
+  batches: ['batches.create'],
+  sales_targets: ['sales_targets.update'],
 };

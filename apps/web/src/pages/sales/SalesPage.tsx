@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DateRangeFilter, FilterBar, SearchInput, describeRange, rangeParams, type DateRangeValue } from '@/components/data/Filters'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { MiniStat, humanize, toneFor } from '@/components/data/Stats'
 import { PageHeader, Card } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Field'
@@ -201,6 +202,8 @@ function SalesHistory({
       <Card className="overflow-hidden p-0">
         <FilterBar
           actions={
+            <>
+            <ImportButton type="sales" title="sales" />
             <ExportMenu
               meta={{ title: 'Sales', subtitle: describeRange(dateRange), filename: `sales-${dateRange.range}` }}
               columns={exportColumns}
@@ -216,6 +219,7 @@ function SalesHistory({
               }
               disabled={loading}
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search invoice, customer, phone" />

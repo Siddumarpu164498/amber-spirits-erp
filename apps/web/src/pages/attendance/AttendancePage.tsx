@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { DateRangeFilter, FilterBar, rangeParams, type DateRangeValue } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -420,6 +421,8 @@ function RecordsTab() {
     <Card>
       <FilterBar
         actions={
+          <>
+          <ImportButton type="attendance" title="attendance records" />
           <ExportMenu
             meta={{ title: 'Attendance records', filename: 'attendance-records' }}
             columns={[
@@ -441,6 +444,7 @@ function RecordsTab() {
               return page.data
             }}
           />
+          </>
         }
       >
         <DateRangeFilter value={range} onChange={setRange} />

@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Pencil, Warehouse, X } from 'lucide-react'
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -165,6 +166,8 @@ export function StockTab({ forcedStatus, onUpdated }: { forcedStatus?: StockStat
     <Card>
       <FilterBar
         actions={
+          <>
+          <ImportButton type="stock" title="stock" />
           <ExportMenu
             meta={{
               title: forcedStatus === 'low' ? 'Low stock' : forcedStatus === 'out' ? 'Out of stock' : 'Stock levels',
@@ -199,6 +202,7 @@ export function StockTab({ forcedStatus, onUpdated }: { forcedStatus?: StockStat
               return all.data
             }}
           />
+          </>
         }
       >
         <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search product, SKU or barcode" />

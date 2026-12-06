@@ -15,6 +15,7 @@ import {
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DocumentsPanel } from '@/components/data/DocumentsPanel'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { DateRangeFilter, describeRange, FilterBar, rangeParams, SearchInput, type DateRangeValue } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -299,6 +300,8 @@ export function ExpensesPage() {
       <Card className="overflow-hidden">
         <FilterBar
           actions={
+            <>
+            <ImportButton type="expenses" title="expenses" />
             <ExportMenu
               meta={{ title: 'Expenses', subtitle: describeRange(range), filename: `expenses-${range.range}` }}
               columns={exportColumns}
@@ -314,6 +317,7 @@ export function ExpensesPage() {
                 return result.data
               }}
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search description, vendor, reference" />

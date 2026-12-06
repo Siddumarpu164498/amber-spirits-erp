@@ -97,7 +97,11 @@ export function ExcelPage() {
   )
 }
 
-function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
+/**
+ * Import wizard. On the Excel page the user picks a data type; module pages (Import button next
+ * to Export) pass `fixedType` so the type is preset and the template download is the first step.
+ */
+export function ImportWizard({ onImported, fixedType }: { onImported: (id: string) => void; fixedType?: ImportType }) {
   const session = useSession()
   const toast = useToast()
   const confirm = useConfirm()
@@ -109,7 +113,7 @@ function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
   )
 
   const [step, setStep] = useState(1)
-  const [importType, setImportType] = useState<ImportType | ''>('')
+  const [importType, setImportType] = useState<ImportType | ''>(fixedType ?? '')
   const [branchId, setBranchId] = useState(headerBranch.branch_id ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [sheetName, setSheetName] = useState('')
@@ -328,7 +332,21 @@ function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {fixedType && selectedType && (
+                <div className="rounded-2xl border border-wine-200 bg-wine-50/60 p-4 dark:border-wine-500/30 dark:bg-wine-500/10">
+                  <p className="font-semibold text-zinc-900 dark:text-white">{selectedType.label}</p>
+                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{selectedType.description}</p>
+                  <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
+                    <li><b>Download the template</b> below and fill one row per record (keep the column headings).</li>
+                    <li>Upload the filled file — columns are matched automatically.</li>
+                    <li>Check the validation results, then import. Rows with errors are skipped and can be downloaded as a report.</li>
+                  </ol>
+                </div>
+              )}
+              {fixedType && !selectedType && !typesLoading && (
+                <EmptyState icon={<FileSpreadsheet />} title="Import not permitted" description="Your role cannot import this data type." />
+              )}
+              <div className={cn('grid grid-cols-1 gap-3 md:grid-cols-2', fixedType && 'hidden')}>
                 {allowedTypes.map((type) => (
                   <button
                     key={type.type}
@@ -384,19 +402,20 @@ function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
               )}
               <div className="flex flex-wrap gap-2">
                 <Button
-                  variant="outline"
+                  variant={fixedType ? 'primary' : 'outline'}
                   icon={<Download className="size-4" />}
                   disabled={!importType}
                   onClick={() => void downloadTemplate()}
                 >
-                  Download template
+                  {fixedType ? '1. Download template' : 'Download template'}
                 </Button>
                 <Button
+                  variant={fixedType ? 'outline' : 'primary'}
                   icon={<ChevronRight className="size-4" />}
-                  disabled={!importType || (selectedType?.branch_required && !branchId)}
+                  disabled={!importType || !selectedType || (selectedType?.branch_required && !branchId)}
                   onClick={() => setStep(2)}
                 >
-                  Continue
+                  {fixedType ? '2. Upload filled file' : 'Continue'}
                 </Button>
               </div>
             </div>
@@ -1001,7 +1020,7 @@ function ImportHistory({ highlightId, canCreate }: { highlightId: string | null;
           wrapperClassName="lg:w-44"
         >
           <option value="">All types</option>
-          {(['sales', 'stock', 'purchases', 'expenses', 'attendance', 'payments', 'suppliers'] as ImportType[]).map((type) => (
+          {(['sales', 'stock', 'purchases', 'expenses', 'attendance', 'payments', 'suppliers', 'products', 'customers', 'employees', 'cheques', 'vehicles', 'fuel_logs', 'maintenance', 'batches', 'sales_targets'] as ImportType[]).map((type) => (
             <option key={type} value={type}>
               {humanize(type)}
             </option>

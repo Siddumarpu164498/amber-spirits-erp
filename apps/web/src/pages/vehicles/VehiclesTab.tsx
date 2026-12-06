@@ -2,6 +2,7 @@ import { MoreVertical, Pencil, Plus, Power, Trash2, Truck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -222,6 +223,7 @@ export function VehiclesTab() {
         <FilterBar
           actions={
             <>
+              <ImportButton type="vehicles" title="vehicles" />
               <ExportMenu
                 meta={{ title: 'Vehicles', filename: 'vehicles' }}
                 columns={[

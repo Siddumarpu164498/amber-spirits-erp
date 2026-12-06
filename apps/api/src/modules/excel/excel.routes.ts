@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { paginationSchema, parse, uuidParam } from '../../lib/validation.js';
-import { getAuth, requirePermission } from '../../middleware/auth.js';
+import { getAuth } from '../../middleware/auth.js';
+import { hasPermission } from '../../services/access.service.js';
 import { spreadsheetUpload } from '../../middleware/upload.js';
 import { logActivity } from '../../services/activity.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
@@ -19,13 +20,30 @@ import { buildWorkbook, mapRow, readWorkbook, suggestMapping, toStorable } from 
 const router = Router();
 type Auth = ReturnType<typeof getAuth>;
 
+/** A user may import a data type when they may create that data (e.g. customers.create). */
+const typeAllowed = (auth: Auth, type: ImportType) => IMPORT_PERMISSIONS[type].every((permission) => hasPermission(auth, permission));
+
 function assertTypeAllowed(auth: Auth, type: ImportType) {
-  const missing = IMPORT_PERMISSIONS[type].filter((permission) => !auth.permissions.has(permission));
+  const missing = IMPORT_PERMISSIONS[type].filter((permission) => !hasPermission(auth, permission));
   if (missing.length) throw forbidden(`Importing ${IMPORTERS[type].label.toLowerCase()} requires the ${missing.join(', ')} permission`);
 }
 
+/**
+ * Import screens are available from each module's page (Import button next to Export), so access
+ * follows the data permission: Excel-module users, or anyone allowed to import at least one type.
+ * Each route then checks the specific type with assertTypeAllowed / loadImport.
+ */
+function requireImportAccess(req: Request, _res: Response, next: NextFunction) {
+  const auth = getAuth(req);
+  if (hasPermission(auth, 'excel.view') || hasPermission(auth, 'excel.create') || IMPORT_TYPES.some((type) => typeAllowed(auth, type))) {
+    next();
+    return;
+  }
+  throw forbidden();
+}
+
 /** Field definitions for the column-mapping screen. */
-router.get('/types', requirePermission('excel.view'), (req, res) => {
+router.get('/types', requireImportAccess, (req, res) => {
   const auth = getAuth(req);
   res.json({
     data: IMPORT_TYPES.map((type) => {
@@ -33,15 +51,16 @@ router.get('/types', requirePermission('excel.view'), (req, res) => {
       return {
         type, label: importer.label, description: importer.description, branch_required: importer.branchRequired,
         supports_update: importer.supportsUpdate, fields: importer.fields,
-        allowed: IMPORT_PERMISSIONS[type].every((permission) => auth.permissions.has(permission)),
+        allowed: typeAllowed(auth, type),
       };
     }),
   });
 });
 
 /** Blank template: header row plus an instructions sheet. No sample business data is included. */
-router.get('/templates/:type', requirePermission('excel.view'), (req, res) => {
+router.get('/templates/:type', requireImportAccess, (req, res) => {
   const type = parse(z.enum(IMPORT_TYPES), req.params.type);
+  if (!hasPermission(getAuth(req), 'excel.view')) assertTypeAllowed(getAuth(req), type);
   const importer = IMPORTERS[type];
   const buffer = buildWorkbook([
     { name: importer.label, rows: [importer.fields.map((field) => field.label)] },
@@ -70,7 +89,7 @@ const IMPORT_SELECT = `
   b.name as branch_name, u.full_name as imported_by_name, (i.file_url is not null) as has_file`;
 const IMPORT_FROM = `from excel_imports i left join branches b on b.id = i.branch_id left join users u on u.id = i.imported_by`;
 
-router.get('/', requirePermission('excel.view'), async (req, res) => {
+router.get('/', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const filters = parse(paginationSchema.extend({
     branch_id: z.string().optional(),
@@ -79,14 +98,16 @@ router.get('/', requirePermission('excel.view'), async (req, res) => {
     search: z.string().trim().max(100).optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
+  const visibleTypes = hasPermission(auth, 'excel.view') ? null : IMPORT_TYPES.filter((type) => typeAllowed(auth, type));
   const result = await pagedQuery({
     select: IMPORT_SELECT,
     from: `${IMPORT_FROM}
       where ($1::uuid[] is null or i.branch_id = any($1) or (i.branch_id is null and $5::boolean))
         and ($2::text is null or i.import_type = $2) and ($3::text is null or i.status = $3)
-        and ($4::text is null or i.file_name ilike '%' || $4 || '%')`,
+        and ($4::text is null or i.file_name ilike '%' || $4 || '%')
+        and ($6::text[] is null or i.import_type = any($6))`,
     orderBy: 'i.created_at desc',
-    params: [branchIds, filters.import_type ?? null, filters.status ?? null, filters.search || null, auth.isCompanyWide],
+    params: [branchIds, filters.import_type ?? null, filters.status ?? null, filters.search || null, auth.isCompanyWide, visibleTypes],
     page: filters.page,
     pageSize: filters.pageSize,
   });
@@ -101,6 +122,7 @@ async function loadImport(auth: Auth, id: string) {
   if (!row) throw notFound('Import not found');
   if (row.branch_id) assertBranchAccess(auth, row.branch_id);
   else if (!auth.isCompanyWide) throw forbidden();
+  if (!hasPermission(auth, 'excel.view') && !typeAllowed(auth, row.import_type)) throw forbidden();
   return row;
 }
 
@@ -111,7 +133,7 @@ const previewSchema = z.object({
 });
 
 /** Step 1: upload, parse and store the rows; returns headers, a sample and suggested column mapping. */
-router.post('/preview', requirePermission('excel.create'), spreadsheetUpload.single('file'), async (req, res) => {
+router.post('/preview', requireImportAccess, spreadsheetUpload.single('file'), async (req, res) => {
   const auth = getAuth(req);
   if (!req.file) throw badRequest('Choose an Excel file to upload', { file: 'Required' });
   const body = parse(previewSchema, req.body);
@@ -223,7 +245,7 @@ async function persistRowStatuses(client: Parameters<Parameters<typeof withTrans
 }
 
 /** Step 2: apply the column mapping and validate every row against the database. */
-router.post('/:id/validate', requirePermission('excel.create'), async (req, res) => {
+router.post('/:id/validate', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const body = parse(validateSchema, req.body);
@@ -256,7 +278,7 @@ router.post('/:id/validate', requirePermission('excel.create'), async (req, res)
   res.json({ data: { id, total_rows: rows.length, ...counts, supports_update: importer.supportsUpdate } });
 });
 
-router.get('/:id', requirePermission('excel.view'), async (req, res) => {
+router.get('/:id', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const imp = await loadImport(auth, id);
@@ -267,7 +289,7 @@ router.get('/:id', requirePermission('excel.view'), async (req, res) => {
   res.json({ data: { ...imp, row_counts: counts, headers: headers?.keys ?? [], fields: IMPORTERS[imp.import_type].fields, supports_update: IMPORTERS[imp.import_type].supportsUpdate } });
 });
 
-router.get('/:id/rows', requirePermission('excel.view'), async (req, res) => {
+router.get('/:id/rows', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   await loadImport(auth, id);
@@ -295,7 +317,7 @@ const importSchema = z.object({
  * so a failing record is reported without losing the rest. Existing records are only overwritten
  * when the user chose "update" and explicitly confirmed it.
  */
-router.post('/:id/import', requirePermission('excel.create'), async (req, res) => {
+router.post('/:id/import', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const body = parse(importSchema, req.body);
@@ -376,7 +398,7 @@ router.post('/:id/import', requirePermission('excel.create'), async (req, res) =
 });
 
 /** Downloadable report of rows that were invalid, failed, skipped or flagged as duplicates. */
-router.get('/:id/error-report', requirePermission('excel.view'), async (req, res) => {
+router.get('/:id/error-report', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const imp = await loadImport(auth, id);
@@ -399,7 +421,7 @@ router.get('/:id/error-report', requirePermission('excel.view'), async (req, res
   res.send(buffer);
 });
 
-router.post('/:id/cancel', requirePermission('excel.create'), async (req, res) => {
+router.post('/:id/cancel', requireImportAccess, async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const imp = await loadImport(auth, id);

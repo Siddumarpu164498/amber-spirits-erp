@@ -2,6 +2,7 @@ import { Building2, Plus, Scale, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { MiniStat, humanize, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -153,6 +154,7 @@ export function SuppliersPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <ImportButton type="suppliers" title="suppliers" />
             <ExportMenu
               meta={{ title: 'Suppliers', filename: 'suppliers' }}
               columns={exportColumns}

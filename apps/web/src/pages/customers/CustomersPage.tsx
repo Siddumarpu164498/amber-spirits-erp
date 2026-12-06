@@ -2,6 +2,7 @@ import { Pencil, Plus, Search, Trash2, UserRound, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { MiniStat, humanize, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -207,6 +208,8 @@ export function CustomersPage() {
       <Card className="overflow-hidden p-0">
         <FilterBar
           actions={
+            <>
+            <ImportButton type="customers" title="customers" />
             <ExportMenu
               meta={{ title: 'Customers', filename: 'customers' }}
               columns={exportColumns}
@@ -220,6 +223,7 @@ export function CustomersPage() {
               }
               disabled={loading}
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search name, phone or email" />

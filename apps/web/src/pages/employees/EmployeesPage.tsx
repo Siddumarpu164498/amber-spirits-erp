@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { DataTable, type Column } from '@/components/data/DataTable'
@@ -290,6 +291,8 @@ export function EmployeesPage() {
       <Card>
         <FilterBar
           actions={
+            <>
+            <ImportButton type="employees" title="employees" />
             <ExportMenu
               meta={{ title: 'Employees', filename: 'employees' }}
               columns={[
@@ -314,6 +317,7 @@ export function EmployeesPage() {
                 })
               }
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search name, code or phone" />

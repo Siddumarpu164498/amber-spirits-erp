@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DocumentsPanel } from '@/components/data/DocumentsPanel'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { DateRangeFilter, describeRange, FilterBar, rangeParams, SearchInput, type DateRangeValue } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -310,6 +311,7 @@ function ChequesTab() {
         <FilterBar
           actions={
             <>
+              <ImportButton type="cheques" title="cheques" />
               <ExportMenu
                 meta={{ title: 'Cheques', subtitle: useRange ? describeRange(range) : 'All dates', filename: 'cheques' }}
                 columns={exportColumns}

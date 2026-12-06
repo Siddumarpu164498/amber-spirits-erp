@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, MoreVertical, Plus, Printer, Wallet } from
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { DateRangeFilter, describeRange, FilterBar, rangeParams, SearchInput, type DateRangeValue } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -220,6 +221,8 @@ export function PaymentsPage() {
       <Card className="overflow-hidden">
         <FilterBar
           actions={
+            <>
+            <ImportButton type="payments" title="payments" />
             <ExportMenu
               meta={{ title: 'Payments', subtitle: describeRange(range), filename: `payments-${range.range}` }}
               columns={exportColumns}
@@ -236,6 +239,7 @@ export function PaymentsPage() {
                 return result.data
               }}
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search reference, invoice, party, receipt" />

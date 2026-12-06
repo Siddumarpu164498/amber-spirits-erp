@@ -15,6 +15,7 @@ import {
 import { useMemo, useState } from 'react'
 import { DataTable, type Column, type SortState } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { FilterBar, SearchInput } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -381,6 +382,7 @@ export function ProductsPage() {
         description="Manage Amber Spirits brands, bottle sizes, pricing and live stock across branches."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <ImportButton type="products" title="products" />
             <ExportMenu
               meta={{ title: 'Products', filename: 'products' }}
               columns={[

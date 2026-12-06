@@ -2,6 +2,7 @@ import { Ban, CheckCircle2, ClipboardCheck, Clock, Factory, MoreVertical, Pencil
 import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { DateRangeFilter, describeRange, FilterBar, rangeParams, SearchInput, type DateRangeValue } from '@/components/data/Filters'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
@@ -369,11 +370,14 @@ export function BatchesPage() {
       <Card className="overflow-hidden">
         <FilterBar
           actions={
+            <>
+            <ImportButton type="batches" title="bottling batches" />
             <ExportMenu
               meta={{ title: 'Bottling batch log', subtitle: describeRange(range), filename: `bottling-batches-${range.range}` }}
               columns={exportColumns}
               load={async () => (await batchesService.list({ ...filterParams(), page: 1, pageSize: 5000 })).data}
             />
+            </>
           }
         >
           <SearchInput value={list.search} onChange={list.setSearch} placeholder="Search batch no. or blend ref." />

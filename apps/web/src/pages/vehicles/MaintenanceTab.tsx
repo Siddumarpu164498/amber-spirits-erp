@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { FilterBar } from '@/components/data/Filters'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { humanize, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -126,6 +127,7 @@ export function MaintenanceTab() {
         <FilterBar
           actions={
             <>
+              <ImportButton type="maintenance" title="maintenance records" />
               <ExportMenu
                 meta={{ title: 'Maintenance', filename: 'vehicle-maintenance' }}
                 columns={[

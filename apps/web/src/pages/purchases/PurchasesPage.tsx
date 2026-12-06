@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DateRangeFilter, FilterBar, SearchInput, describeRange, rangeParams, type DateRangeValue } from '@/components/data/Filters'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { MiniStat, humanize, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
 import { Card, PageHeader } from '@/components/ui/Card'
@@ -225,6 +226,7 @@ export function PurchasesPage() {
         description="Purchase orders, goods receipts and supplier payments. Stock increases only after a delivery is verified."
         actions={
           <div className="flex flex-wrap gap-2">
+            <ImportButton type="purchases" title="purchases" />
             <ExportMenu
               meta={{
                 title: 'Purchases',

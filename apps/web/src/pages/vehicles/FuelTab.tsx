@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { DateRangeFilter, FilterBar, rangeParams, type DateRangeValue } from '@/components/data/Filters'
 import { ExportMenu } from '@/components/data/ExportMenu'
+import { ImportButton } from '@/components/data/ImportButton'
 import { humanize, MiniStat, toneFor } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -130,6 +131,7 @@ export function FuelTab() {
         <FilterBar
           actions={
             <>
+              <ImportButton type="fuel_logs" title="fuel logs" />
               <ExportMenu
                 meta={{ title: 'Fuel logs', filename: 'vehicle-fuel' }}
                 columns={[

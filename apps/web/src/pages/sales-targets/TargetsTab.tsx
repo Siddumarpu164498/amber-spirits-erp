@@ -13,6 +13,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { ApiError, errorMessage } from '@/lib/api'
 import { salesTargetsService } from '@/services/sales-targets.service'
 import type { DepotSalesTarget, DepotSalesTargetInput, SalesTargetsMeta } from '@/types/sales-targets'
+import { ImportButton } from '@/components/data/ImportButton'
 import {
   DepotSelect,
   formatCases,
@@ -144,6 +145,7 @@ export function TargetsTab({ period, meta }: { period: Period; meta: SalesTarget
             : `Targets for ${periodLabel(period)}`}
         </p>
         <div className="flex flex-wrap gap-2">
+          <ImportButton type="sales_targets" title="sales targets" />
           <Button variant="outline" icon={<Copy className="size-4" />} loading={copying} onClick={() => void copyPrevious()}>
             Copy from previous month
           </Button>
