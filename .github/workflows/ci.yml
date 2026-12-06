@@ -85,3 +85,27 @@ jobs:
       - name: API log
         if: always()
         run: cat "$RUNNER_TEMP/api.log" || true
+
+  # Deploys to Render after CI passes on main. Render only auto-deploys services that are linked
+  # through its GitHub app; this works however the services were connected.
+  # Setup: Render → each service → Settings → Deploy Hook → copy the URL, then on GitHub:
+  # repo → Settings → Secrets and variables → Actions → add RENDER_DEPLOY_HOOK_API and
+  # RENDER_DEPLOY_HOOK_WEB. Missing secrets are skipped, so this is harmless until set.
+  deploy:
+    name: Deploy to Render
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, integration]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploys
+        env:
+          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+        run: |
+          triggered=0
+          for name in API WEB; do
+            var="HOOK_$name"; url="${!var}"
+            if [ -z "$url" ]; then echo "::warning::RENDER_DEPLOY_HOOK_$name is not set, skipping"; continue; fi
+            curl -fsS -X POST "$url" > /dev/null && echo "Triggered $name deploy" && triggered=1
+          done
+          [ "$triggered" = 1 ] || echo "No deploy hooks configured."
