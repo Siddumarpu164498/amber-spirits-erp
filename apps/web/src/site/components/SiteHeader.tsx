@@ -42,7 +42,7 @@ export function SiteHeader() {
   return (
     <header
       className={cn(
-        'sticky z-50 border-b border-wine-900/10 bg-[#faf7f4]/90 backdrop-blur-md',
+        'sticky z-50 border-b border-wine-900/10 bg-[#fafaf9]/90 backdrop-blur-md',
         'pt-[env(safe-area-inset-top)]',
         preview ? 'top-8' : 'top-0',
       )}
@@ -105,7 +105,7 @@ export function SiteHeader() {
       {open && (
         <div
           id={drawerId}
-          className="motion-safe:animate-slide-up max-h-[min(80vh,calc(100dvh-4.5rem-env(safe-area-inset-top)))] overflow-y-auto border-t border-zinc-200 bg-[#faf7f4] px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
+          className="motion-safe:animate-slide-up max-h-[min(80vh,calc(100dvh-4.5rem-env(safe-area-inset-top)))] overflow-y-auto border-t border-zinc-200 bg-[#fafaf9] px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
         >
           <form onSubmit={onSearch} className="mb-4" role="search">
             <label className="sr-only" htmlFor="site-search-mobile">

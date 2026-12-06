@@ -76,7 +76,7 @@ export function NotificationsMenu() {
         >
           <Bell className="size-5" />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-wine-600 px-1 text-[10px] leading-[18px] font-bold text-white ring-2 ring-white dark:ring-zinc-950">
+            <span className="absolute top-1.5 right-1.5 flex min-w-[18px] items-center justify-center rounded-full bg-wine-600 px-1 text-[10px] leading-[18px] font-bold text-zinc-950 ring-2 ring-white dark:ring-zinc-950">
               {unread > 99 ? '99+' : unread}
             </span>
           )}

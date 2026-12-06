@@ -32,8 +32,8 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
       />
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/5 bg-[#140a0f] text-zinc-300 transition-all duration-300 ease-out',
-          'bg-[radial-gradient(120%_60%_at_0%_0%,rgb(125_31_62/0.45),transparent_60%),radial-gradient(80%_40%_at_100%_100%,rgb(201_154_53/0.10),transparent_60%)]',
+          'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/5 bg-[#0a0a0a] text-zinc-300 transition-all duration-300 ease-out',
+          'bg-[radial-gradient(120%_60%_at_0%_0%,rgb(212_175_55/0.10),transparent_60%),radial-gradient(80%_40%_at_100%_100%,rgb(30_58_138/0.16),transparent_60%)]',
           collapsed ? 'lg:w-[84px]' : 'lg:w-72',
           'w-72',
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
@@ -70,7 +70,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
                           'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150',
                           collapsed && 'lg:justify-center lg:px-0',
                           isActive
-                            ? 'bg-gradient-to-r from-wine-600/90 to-wine-700/70 text-white shadow-lg shadow-wine-950/40'
+                            ? 'bg-gradient-to-r from-wine-600/90 to-wine-700/70 text-zinc-950 shadow-lg shadow-wine-950/40'
                             : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100',
                         )
                       }

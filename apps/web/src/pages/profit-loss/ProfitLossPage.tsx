@@ -249,12 +249,12 @@ export function ProfitLossPage() {
                           <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
                         </linearGradient>
                         <linearGradient id="plExpense" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#b52f56" stopOpacity={0.3} />
-                          <stop offset="100%" stopColor="#b52f56" stopOpacity={0} />
+                          <stop offset="0%" stopColor="#d4af37" stopOpacity={0.3} />
+                          <stop offset="100%" stopColor="#d4af37" stopOpacity={0} />
                         </linearGradient>
                         <linearGradient id="plProfit" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#c99a35" stopOpacity={0.25} />
-                          <stop offset="100%" stopColor="#c99a35" stopOpacity={0} />
+                          <stop offset="0%" stopColor="#d4af37" stopOpacity={0.25} />
+                          <stop offset="100%" stopColor="#d4af37" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
@@ -266,8 +266,8 @@ export function ProfitLossPage() {
                       />
                       <Legend />
                       <Area type="monotone" dataKey="income" name="Income" stroke="#10b981" strokeWidth={2} fill="url(#plIncome)" />
-                      <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#b52f56" strokeWidth={2} fill="url(#plExpense)" />
-                      <Area type="monotone" dataKey="profit" name="Profit" stroke="#c99a35" strokeWidth={2} fill="url(#plProfit)" />
+                      <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#d4af37" strokeWidth={2} fill="url(#plExpense)" />
+                      <Area type="monotone" dataKey="profit" name="Profit" stroke="#d4af37" strokeWidth={2} fill="url(#plProfit)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 )}

@@ -25,7 +25,7 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Crown,
     tagline: 'Company-wide command centre',
     showOnSignIn: true,
-    gradient: 'from-wine-950 via-wine-900 to-[#2a0712]',
+    gradient: 'from-wine-950 via-wine-900 to-[#1a1a1a]',
     chip: 'from-gold-300 to-gold-600 text-wine-950',
     highlights: ['Consolidated view of every branch', 'Users, roles and permissions', 'Full financial oversight'],
   },
@@ -37,7 +37,7 @@ export const PORTAL_THEMES: PortalTheme[] = [
     tagline: 'Company administration',
     showOnSignIn: true,
     gradient: 'from-zinc-950 via-wine-950 to-zinc-900',
-    chip: 'from-wine-400 to-wine-700 text-white',
+    chip: 'from-wine-400 to-wine-700 text-zinc-950',
     highlights: ['Manage branches and staff', 'Configure company settings', 'Audit activity across branches'],
   },
   {

@@ -14,7 +14,7 @@ export function SiteLayout() {
 
   if (loading && !compliance) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#faf7f4]">
+      <div className="flex min-h-dvh items-center justify-center bg-[#fafaf9]">
         <div className="h-10 w-10 animate-pulse rounded-full bg-wine-200" aria-label="Loading" />
       </div>
     )
@@ -22,7 +22,7 @@ export function SiteLayout() {
 
   if (error && !compliance) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#faf7f4] px-4 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#fafaf9] px-4 text-center">
         <h1 className="font-display text-2xl text-wine-950">Unable to load</h1>
         <p className="max-w-md text-sm text-zinc-600">{error}</p>
         <button
@@ -37,7 +37,7 @@ export function SiteLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#faf7f4] text-zinc-800">
+    <div className="flex min-h-dvh flex-col bg-[#fafaf9] text-zinc-800">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[110] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow focus:outline focus:outline-2 focus:outline-wine-700"

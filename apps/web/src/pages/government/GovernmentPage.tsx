@@ -529,7 +529,7 @@ export function GovernmentPage() {
                     {periodLabel(year, month, day)}
                   </th>
                 </tr>
-                <tr className="bg-wine-700 text-white">
+                <tr className="bg-wine-700 text-zinc-950">
                   {brands.map((brand) => (
                     <BrandSubHeaders key={brand.id} />
                   ))}

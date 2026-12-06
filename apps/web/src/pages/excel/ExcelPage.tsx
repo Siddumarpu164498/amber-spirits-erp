@@ -307,7 +307,7 @@ function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
             className={cn(
               'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium',
               step === item.id
-                ? 'bg-wine-600 text-white'
+                ? 'bg-wine-600 text-zinc-950'
                 : step > item.id
                   ? 'bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300'
                   : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800',
@@ -426,7 +426,7 @@ function ImportWizard({ onImported }: { onImported: (id: string) => void }) {
             <p className="font-medium text-zinc-800 dark:text-zinc-100">Drag & drop an Excel file here</p>
             <p className="mt-1 text-sm text-zinc-500">.xlsx or .xls · max 15 MB</p>
             <label className="mt-4">
-              <span className="inline-flex h-10 cursor-pointer items-center rounded-xl bg-wine-600 px-4 text-sm font-medium text-white hover:bg-wine-500">
+              <span className="inline-flex h-10 cursor-pointer items-center rounded-xl bg-wine-600 px-4 text-sm font-medium text-zinc-950 hover:bg-wine-500">
                 Choose file
               </span>
               <input

@@ -288,7 +288,7 @@ export function ExpensesPage() {
                   <XAxis dataKey="category" tickFormatter={(v) => humanize(String(v))} tick={{ fill: colors.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v: number) => formatCurrency(v).replace('₹', '')} tick={{ fill: colors.axis, fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
                   <Tooltip formatter={(value) => [formatCurrency(Number(value)), 'Amount']} contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }} />
-                  <Bar dataKey="amount" fill="#b52f56" radius={[6, 6, 0, 0]} maxBarSize={48} />
+                  <Bar dataKey="amount" fill="#d4af37" radius={[6, 6, 0, 0]} maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
             )}

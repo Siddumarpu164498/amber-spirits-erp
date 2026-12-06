@@ -103,7 +103,7 @@ function Option({
       <span
         className={cn(
           'flex size-8 items-center justify-center rounded-lg',
-          active ? 'bg-wine-600 text-white' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',
+          active ? 'bg-wine-600 text-zinc-950' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400',
         )}
       >
         {icon}

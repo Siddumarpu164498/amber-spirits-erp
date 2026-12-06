@@ -57,7 +57,7 @@ export function HomePage() {
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           fallback={
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(201,154,53,0.25),transparent_50%),linear-gradient(135deg,#3c0b1c_0%,#7d1f3e_45%,#3c0b1c_100%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(201,154,53,0.25),transparent_50%),linear-gradient(135deg,#0a0a0a_0%,#7d1f3e_45%,#0a0a0a_100%)]" />
           }
         />
         <div className="absolute inset-0 bg-gradient-to-r from-wine-950/90 via-wine-950/70 to-wine-950/40" />

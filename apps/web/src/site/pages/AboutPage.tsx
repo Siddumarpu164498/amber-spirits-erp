@@ -90,7 +90,7 @@ export function AboutPage() {
           src={content.image_url}
           alt={content.title || 'About us'}
           className="aspect-[4/5] w-full rounded-3xl object-cover shadow-md"
-          fallback={<div className="h-full w-full bg-[radial-gradient(circle_at_30%_30%,rgba(201,154,53,0.35),transparent_55%),linear-gradient(160deg,#6a1d38,#3c0b1c)]" />}
+          fallback={<div className="h-full w-full bg-[radial-gradient(circle_at_30%_30%,rgba(201,154,53,0.35),transparent_55%),linear-gradient(160deg,#6a1d38,#0a0a0a)]" />}
         />
       </div>
       {!!content.values?.length && (

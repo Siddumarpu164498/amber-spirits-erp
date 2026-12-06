@@ -190,7 +190,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
                   <span
                     className={cn(
                       'flex size-8 items-center justify-center rounded-lg',
-                      cursor === index ? 'bg-wine-600 text-white' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800',
+                      cursor === index ? 'bg-wine-600 text-zinc-950' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800',
                     )}
                   >
                     {item.icon}

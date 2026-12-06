@@ -7,7 +7,8 @@ type Size = 'sm' | 'md' | 'lg' | 'icon'
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-gradient-to-b from-wine-600 to-wine-700 text-white shadow-sm shadow-wine-900/20 hover:from-wine-500 hover:to-wine-600 focus-visible:ring-wine-500/30',
+    // Brand gold button with black text, as on amberspiritsindia.com.
+    'bg-gradient-to-b from-wine-400 to-wine-500 font-semibold text-zinc-950 shadow-sm shadow-wine-900/20 hover:from-wine-300 hover:to-wine-400 focus-visible:ring-wine-500/30',
   secondary:
     'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200 focus-visible:ring-zinc-500/30',
   outline:

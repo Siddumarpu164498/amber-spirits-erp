@@ -71,7 +71,7 @@ export function OverviewTab({
                     return row ? `${row.name} (${row.code})` : ''
                   }}
                 />
-                <Bar dataKey="units" fill="#b52f56" radius={[6, 6, 0, 0]} maxBarSize={40} name="units" />
+                <Bar dataKey="units" fill="#d4af37" radius={[6, 6, 0, 0]} maxBarSize={40} name="units" />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -142,8 +142,8 @@ export function OverviewTab({
                   contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }}
                   formatter={(value, name) => [formatCurrency(Number(value)), name === 'cost_value' ? 'Cost' : 'Retail']}
                 />
-                <Bar dataKey="cost_value" fill="#c99a35" radius={[4, 4, 0, 0]} maxBarSize={28} name="cost_value" />
-                <Bar dataKey="retail_value" fill="#b52f56" radius={[4, 4, 0, 0]} maxBarSize={28} name="retail_value" />
+                <Bar dataKey="cost_value" fill="#d4af37" radius={[4, 4, 0, 0]} maxBarSize={28} name="cost_value" />
+                <Bar dataKey="retail_value" fill="#d4af37" radius={[4, 4, 0, 0]} maxBarSize={28} name="retail_value" />
               </BarChart>
             </ResponsiveContainer>
           )}

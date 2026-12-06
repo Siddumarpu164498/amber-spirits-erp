@@ -437,7 +437,7 @@ export function ProductsPage() {
             className={cn(
               'rounded-full border px-3 py-1.5 text-xs font-semibold tracking-wide transition',
               brand === item
-                ? 'border-wine-700 bg-wine-700 text-white'
+                ? 'border-wine-700 bg-wine-700 text-zinc-950'
                 : 'border-zinc-200 bg-white text-zinc-700 hover:border-wine-300 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200',
             )}
           >

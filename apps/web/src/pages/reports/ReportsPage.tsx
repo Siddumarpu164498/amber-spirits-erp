@@ -439,8 +439,8 @@ function ReportChart({ result }: { result: ReportResult }) {
             <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="reportSalesFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#b52f56" stopOpacity={0.3} />
-                  <stop offset="100%" stopColor="#b52f56" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#d4af37" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="#d4af37" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
@@ -450,7 +450,7 @@ function ReportChart({ result }: { result: ReportResult }) {
                 contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }}
                 formatter={(value) => [formatCurrency(Number(value)), 'Net sales']}
               />
-              <Area type="monotone" dataKey="net_sales" stroke="#b52f56" strokeWidth={2.5} fill="url(#reportSalesFill)" />
+              <Area type="monotone" dataKey="net_sales" stroke="#d4af37" strokeWidth={2.5} fill="url(#reportSalesFill)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -477,7 +477,7 @@ function ReportChart({ result }: { result: ReportResult }) {
                 contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }}
                 formatter={(value) => [formatCurrency(Number(value)), 'Net sales']}
               />
-              <Bar dataKey="net_sales" fill="#b52f56" radius={[8, 8, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="net_sales" fill="#d4af37" radius={[8, 8, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         </div>

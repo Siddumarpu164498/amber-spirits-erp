@@ -71,7 +71,7 @@ export function ProfileTab() {
           <button
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full bg-wine-600 text-white shadow-lg ring-2 ring-white transition hover:bg-wine-500 dark:ring-zinc-900"
+            className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full bg-wine-600 text-zinc-950 shadow-lg ring-2 ring-white transition hover:bg-wine-500 dark:ring-zinc-900"
             aria-label="Change photo"
           >
             <Camera className="size-4" />

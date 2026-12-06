@@ -35,7 +35,7 @@ export function AppLayout() {
         onCloseMobile={() => setMobileOpen(false)}
       />
       <div className={cn('min-w-0 transition-[padding] duration-300', collapsed ? 'lg:pl-[84px]' : 'lg:pl-72')}>
-        <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/5 dark:bg-[#0e0c0f]/80">
+        <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-white/5 dark:bg-[#0a0a0a]/80">
           <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:h-[72px] sm:gap-3 sm:px-6 lg:px-8">
             <button
               onClick={() => setMobileOpen(true)}

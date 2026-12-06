@@ -186,7 +186,7 @@ export function FilterBar({ children, actions, className }: { children: ReactNod
             >
               <SlidersHorizontal className="size-4" />
               Filters
-              {active > 0 && <span className="rounded-full bg-wine-600 px-1.5 text-[11px] font-semibold text-white">{active}</span>}
+              {active > 0 && <span className="rounded-full bg-wine-600 px-1.5 text-[11px] font-semibold text-zinc-950">{active}</span>}
               <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} />
             </button>
           )}

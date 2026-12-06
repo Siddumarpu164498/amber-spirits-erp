@@ -16,7 +16,7 @@ const systemPrefersDark = () => window.matchMedia('(prefers-color-scheme: dark)'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(
-    () => (localStorage.getItem(STORAGE_KEY) as ThemePreference | null) ?? 'system',
+    () => (localStorage.getItem(STORAGE_KEY) as ThemePreference | null) ?? 'dark', // brand default (website is dark)
   )
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
 

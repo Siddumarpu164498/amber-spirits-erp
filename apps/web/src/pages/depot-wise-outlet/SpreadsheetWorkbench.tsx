@@ -435,7 +435,7 @@ export function SpreadsheetWorkbench({
             <span
               key={s.id}
               className={`inline-flex items-stretch rounded-t-lg ${
-                active ? 'bg-wine-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'
+                active ? 'bg-wine-600 text-zinc-950' : 'bg-zinc-100 dark:bg-zinc-800'
               }`}
             >
               <button

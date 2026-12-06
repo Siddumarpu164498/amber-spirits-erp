@@ -23,7 +23,7 @@ export const INWARD_TYPES = ['purchase', 'opening', 'transfer_in', 'import', 'sa
 export const OUTWARD_TYPES = ['sale', 'damage', 'expiry', 'transfer_out', 'purchase_return'] as const
 export const DAMAGED_TYPES = ['damage', 'expiry'] as const
 
-export const PIE_COLORS = ['#b52f56', '#c99a35', '#0ea5e9', '#10b981', '#8b5cf6', '#f97316', '#64748b']
+export const PIE_COLORS = ['#d4af37', '#d4af37', '#0ea5e9', '#10b981', '#8b5cf6', '#f97316', '#64748b']
 
 export function movementColumns(): Column<StockMovement>[] {
   return [

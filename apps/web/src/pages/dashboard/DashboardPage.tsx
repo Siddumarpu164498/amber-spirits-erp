@@ -65,7 +65,7 @@ import type {
   TopProduct,
 } from '@/types/dashboard'
 
-const PIE_COLORS = ['#b52f56', '#c99a35', '#0ea5e9', '#10b981', '#8b5cf6', '#f97316', '#64748b']
+const PIE_COLORS = ['#d4af37', '#d4af37', '#0ea5e9', '#10b981', '#8b5cf6', '#f97316', '#64748b']
 
 function greeting() {
   const hour = new Date().getHours()
@@ -515,8 +515,8 @@ function SeriesChart({ data, bucket }: { data: DashboardSeriesPoint[]; bucket: '
       <AreaChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="dashSalesFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#b52f56" stopOpacity={0.35} />
-            <stop offset="100%" stopColor="#b52f56" stopOpacity={0} />
+            <stop offset="0%" stopColor="#d4af37" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="#d4af37" stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
@@ -542,7 +542,7 @@ function SeriesChart({ data, bucket }: { data: DashboardSeriesPoint[]; bucket: '
           labelFormatter={(label) => (bucket === 'month' ? String(label) : formatDate(String(label), { dateStyle: 'medium' }))}
           formatter={(value, name) => [formatCurrency(Number(value)), name === 'revenue' ? 'Revenue' : String(name)]}
         />
-        <Area type="monotone" dataKey="revenue" stroke="#b52f56" strokeWidth={2.5} fill="url(#dashSalesFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
+        <Area type="monotone" dataKey="revenue" stroke="#d4af37" strokeWidth={2.5} fill="url(#dashSalesFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
       </AreaChart>
     </ResponsiveContainer>
   )
@@ -559,8 +559,8 @@ function BranchChart({ data }: { data: BranchComparisonRow[] }) {
       <BarChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="dashBarFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#c99a35" />
-            <stop offset="100%" stopColor="#b52f56" />
+            <stop offset="0%" stopColor="#d4af37" />
+            <stop offset="100%" stopColor="#d4af37" />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />

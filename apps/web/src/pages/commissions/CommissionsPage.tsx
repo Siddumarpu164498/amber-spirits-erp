@@ -211,7 +211,7 @@ function LeaderboardTab() {
                     <YAxis tick={{ fontSize: 11 }} width={56} />
                     <Tooltip formatter={(value) => formatCurrency(Number(value))} />
                     <Legend />
-                    <Bar dataKey="sales" name="Net sales" fill="#9f1239" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="sales" name="Net sales" fill="#86691e" radius={[6, 6, 0, 0]} />
                     <Bar dataKey="target" name="Target" fill="#d4a017" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>

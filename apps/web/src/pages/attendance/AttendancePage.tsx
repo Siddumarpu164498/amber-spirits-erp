@@ -187,7 +187,7 @@ function TodayTab() {
     <div className="space-y-5">
       {myEmployee.data && (
         <Card className="overflow-hidden">
-          <div className="bg-gradient-to-r from-wine-700 via-wine-600 to-gold-500 px-5 py-4 text-white">
+          <div className="bg-gradient-to-r from-wine-700 via-wine-600 to-gold-500 px-5 py-4 text-zinc-950">
             <p className="text-xs font-medium tracking-wide uppercase opacity-80">My attendance</p>
             <h3 className="mt-1 text-lg font-semibold">{myEmployee.data.full_name}</h3>
             <p className="text-sm opacity-90">

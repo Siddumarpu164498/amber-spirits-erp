@@ -225,8 +225,8 @@ function Overview({
                       <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="finExpense" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#b52f56" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#b52f56" stopOpacity={0} />
+                      <stop offset="0%" stopColor="#d4af37" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="#d4af37" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
@@ -238,7 +238,7 @@ function Overview({
                   />
                   <Legend />
                   <Area type="monotone" dataKey="income" name="Income" stroke="#10b981" strokeWidth={2} fill="url(#finIncome)" />
-                  <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#b52f56" strokeWidth={2} fill="url(#finExpense)" />
+                  <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#d4af37" strokeWidth={2} fill="url(#finExpense)" />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -318,7 +318,7 @@ function Overview({
                   <XAxis dataKey="category" tickFormatter={(v) => humanize(String(v))} tick={{ fill: colors.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis hide />
                   <Tooltip formatter={(value) => [formatCurrency(Number(value)), 'Amount']} contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }} />
-                  <Bar dataKey="amount" fill="#b52f56" radius={[6, 6, 0, 0]} maxBarSize={48} />
+                  <Bar dataKey="amount" fill="#d4af37" radius={[6, 6, 0, 0]} maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

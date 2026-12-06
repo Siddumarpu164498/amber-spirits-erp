@@ -6,7 +6,7 @@ import { ForbiddenPage } from '@/pages/system/StatusPages'
 
 export function FullScreenLoader({ label = 'Loading your workspace…' }: { label?: string }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-stone-50 dark:bg-[#0e0c0f]">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-stone-50 dark:bg-[#0a0a0a]">
       <div className="relative">
         <div className="absolute inset-0 animate-ping rounded-2xl bg-wine-500/20" />
         <img src={BRAND_LOGO_SRC} alt="" className="relative size-16 rounded-2xl bg-white object-contain p-1 shadow-xl shadow-wine-900/25 ring-1 ring-wine-900/15" />

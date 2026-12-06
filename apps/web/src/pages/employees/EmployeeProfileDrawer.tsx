@@ -239,15 +239,15 @@ function PerformanceTab({
             <AreaChart data={chart}>
               <defs>
                 <linearGradient id="empSales" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#9f1239" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#9f1239" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#86691e" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="#86691e" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" className="stroke-zinc-200 dark:stroke-zinc-700" />
               <XAxis dataKey="day" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} width={48} />
               <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-              <Area type="monotone" dataKey="sales" stroke="#9f1239" fill="url(#empSales)" name="Net sales" />
+              <Area type="monotone" dataKey="sales" stroke="#86691e" fill="url(#empSales)" name="Net sales" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
