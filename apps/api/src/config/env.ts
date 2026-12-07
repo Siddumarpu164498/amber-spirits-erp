@@ -29,6 +29,8 @@ const schema = z
     /** Express "trust proxy" hops — set to the number of reverse proxies in front of the API. */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
     LOG_FORMAT: z.enum(['dev', 'combined', 'json']).optional(),
+    /** Swagger UI at /api/docs. Defaults to on outside production. */
+    ENABLE_API_DOCS: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 
     // -- Database --------------------------------------------------------
     /** postgres://user:pass@host:5432/db. Required in production. Empty = embedded PGlite (development only). */
