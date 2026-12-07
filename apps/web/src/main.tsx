@@ -29,3 +29,10 @@ async function boot() {
 }
 
 void boot()
+
+// Installable app: the service worker only runs on the deployed (HTTPS) build, never in `vite dev`.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}
