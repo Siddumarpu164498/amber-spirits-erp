@@ -1,0 +1,15 @@
+{
+  "name": "@amber-spirits/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android shell (Capacitor) that opens the deployed Amber Spirits ERP",
+  "scripts": {
+    "add:android": "cap add android",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0"
+  }
+}
