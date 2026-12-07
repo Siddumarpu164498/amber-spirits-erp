@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import express, { type Express, type Router } from 'express';
 
 export interface DocsMount {
@@ -17,6 +18,11 @@ interface LayerLike {
   handle?: { stack?: LayerLike[] };
   slash?: boolean;
 }
+
+/** Request body JSON schemas from the Zod validators — regenerate with `npm run docs:bodies`. */
+const requestBodies: Record<string, unknown> = JSON.parse(
+  readFileSync(new URL('./request-bodies.generated.json', import.meta.url), 'utf8'),
+);
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
@@ -74,7 +80,7 @@ export function buildOpenApiSpec(mounts: DocsMount[]) {
         },
       };
       if (hasBody) {
-        operation.requestBody = { content: { 'application/json': { schema: { type: 'object', additionalProperties: true } } } };
+        operation.requestBody = { content: { 'application/json': { schema: requestBodies[`${route.method.toUpperCase()} ${path}`] ?? { type: 'object', additionalProperties: true } } } };
       }
       if (mount.secured) operation.security = [{ sessionCookie: [] }];
       else if (mount.apiKey) operation.security = [{ gpsKey: [] }];
