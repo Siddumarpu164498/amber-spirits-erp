@@ -39,6 +39,7 @@ jobs:
         run: npx cap add android
       - name: App icon (from the web app's icons)
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
           icons=../web/public/icons
           for spec in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
             IFS=: read -r density legacy adaptive <<< "$spec"
