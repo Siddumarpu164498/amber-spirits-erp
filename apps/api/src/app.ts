@@ -48,6 +48,7 @@ import salesTargetRoutes from './modules/sales-targets/sales-targets.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import vehicleRoutes, { gpsIngestRouter } from './modules/vehicles/vehicles.routes.js';
 import websiteRoutes from './modules/website/website.routes.js';
+import { mountApiDocs, type DocsMount } from './docs/openapi.js';
 import { readPublicFile } from './services/storage.service.js';
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -148,47 +149,59 @@ export function createApp() {
     }),
   );
   api.use(requireCsrfHeader);
+  const docsMounts: DocsMount[] = [
+    { prefix: '/api/auth', router: authRoutes, secured: false },
+    { prefix: '/api/public', router: publicRoutes, secured: false },
+    { prefix: '/api/gps', router: gpsIngestRouter, secured: false, apiKey: true },
+  ];
   api.use('/auth', authRoutes);
   api.use('/public', publicRoutes);
 
   const secured = Router();
   secured.use(authenticate());
-  secured.use('/branches', branchRoutes);
-  secured.use('/users', userRoutes);
-  secured.use('/roles', roleRoutes);
-  secured.use('/dashboard', dashboardRoutes);
-  secured.use('/notifications', notificationRoutes);
-  secured.use('/audit', auditRoutes);
-  secured.use('/search', searchRoutes);
-  secured.use('/settings', settingsRoutes);
-  secured.use('/documents', documentRoutes);
-  secured.use('/categories', categoryRoutes);
-  secured.use('/products', productRoutes);
-  secured.use('/inventory', inventoryRoutes);
-  secured.use('/customers', customerRoutes);
-  secured.use('/sales', saleRoutes);
-  secured.use('/purchases', purchaseRoutes);
-  secured.use('/suppliers', supplierRoutes);
-  secured.use('/payments', paymentRoutes);
-  secured.use('/cheques', chequeRoutes);
-  secured.use('/receipts', receiptsRouter);
-  secured.use('/expenses', expenseRoutes);
-  secured.use('/finance', financeRoutes);
-  secured.use('/government', governmentRoutes);
-  secured.use('/depot-outlet', depotOutletRoutes);
-  secured.use('/units', unitsRoutes);
-  secured.use('/batches', batchesRoutes);
-  secured.use('/depot-supply', depotSupplyRoutes);
-  secured.use('/sales-targets', salesTargetRoutes);
-  secured.use('/compliance', complianceRoutes);
-  secured.use('/employees', employeeRoutes);
-  secured.use('/attendance', attendanceRoutes);
-  secured.use('/commissions', commissionRoutes);
-  secured.use('/vehicles', vehicleRoutes);
-  secured.use('/excel', excelRoutes);
-  secured.use('/reports', reportRoutes);
-  secured.use('/website', websiteRoutes);
+  const mountSecured = (prefix: string, router: Router) => {
+    secured.use(prefix, router);
+    docsMounts.push({ prefix: `/api${prefix}`, router, secured: true });
+  };
+  mountSecured('/branches', branchRoutes);
+  mountSecured('/users', userRoutes);
+  mountSecured('/roles', roleRoutes);
+  mountSecured('/dashboard', dashboardRoutes);
+  mountSecured('/notifications', notificationRoutes);
+  mountSecured('/audit', auditRoutes);
+  mountSecured('/search', searchRoutes);
+  mountSecured('/settings', settingsRoutes);
+  mountSecured('/documents', documentRoutes);
+  mountSecured('/categories', categoryRoutes);
+  mountSecured('/products', productRoutes);
+  mountSecured('/inventory', inventoryRoutes);
+  mountSecured('/customers', customerRoutes);
+  mountSecured('/sales', saleRoutes);
+  mountSecured('/purchases', purchaseRoutes);
+  mountSecured('/suppliers', supplierRoutes);
+  mountSecured('/payments', paymentRoutes);
+  mountSecured('/cheques', chequeRoutes);
+  mountSecured('/receipts', receiptsRouter);
+  mountSecured('/expenses', expenseRoutes);
+  mountSecured('/finance', financeRoutes);
+  mountSecured('/government', governmentRoutes);
+  mountSecured('/depot-outlet', depotOutletRoutes);
+  mountSecured('/units', unitsRoutes);
+  mountSecured('/batches', batchesRoutes);
+  mountSecured('/depot-supply', depotSupplyRoutes);
+  mountSecured('/sales-targets', salesTargetRoutes);
+  mountSecured('/compliance', complianceRoutes);
+  mountSecured('/employees', employeeRoutes);
+  mountSecured('/attendance', attendanceRoutes);
+  mountSecured('/commissions', commissionRoutes);
+  mountSecured('/vehicles', vehicleRoutes);
+  mountSecured('/excel', excelRoutes);
+  mountSecured('/reports', reportRoutes);
+  mountSecured('/website', websiteRoutes);
   api.use(secured);
+
+  // Interactive API reference (Swagger UI). Built from the live routers, so it never drifts.
+  if (env.ENABLE_API_DOCS ?? !isProduction) mountApiDocs(app, docsMounts);
 
   app.use('/api', api);
   if (env.WEB_DIST_DIR) serveWebApp(app, path.resolve(apiRoot, env.WEB_DIST_DIR));
