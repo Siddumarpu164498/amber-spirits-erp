@@ -1,0 +1,9063 @@
+{
+ "PATCH /api/auth/profile": {
+  "type": "object",
+  "properties": {
+   "fullName": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   }
+  },
+  "required": [
+   "fullName"
+  ]
+ },
+ "PATCH /api/batches/{id}": {
+  "type": "object",
+  "properties": {
+   "batch_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 40,
+      "pattern": "^[A-Z0-9][A-Z0-9/_.-]*$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "unit_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "brand_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "size_code": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 10
+   },
+   "bottling_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "line_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "shift": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "morning",
+       "afternoon",
+       "night"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "blend_reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "strength_percent": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "planned_cases": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottles_per_case": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "cases_produced": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "loose_bottles": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "rejected_bottles": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "qc_status": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "passed",
+     "failed",
+     "on_hold"
+    ]
+   },
+   "qc_remarks": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PATCH /api/branches/{id}/status": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive",
+     "closed"
+    ]
+   }
+  },
+  "required": [
+   "status"
+  ]
+ },
+ "PATCH /api/depot-outlet/bulk/jobs/{id}/sheet": {
+  "type": "object",
+  "properties": {
+   "sheet_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 120
+   }
+  },
+  "required": [
+   "sheet_name"
+  ]
+ },
+ "PATCH /api/depot-outlet/sheets/{id}/columns/{columnId}": {
+  "type": "object",
+  "properties": {
+   "label": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 160
+   },
+   "data_type": {
+    "type": "string",
+    "enum": [
+     "text",
+     "number",
+     "date"
+    ]
+   },
+   "width_px": {
+    "type": "integer",
+    "minimum": 60,
+    "maximum": 600
+   },
+   "position": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9007199254740991
+   },
+   "indexed": {
+    "type": "boolean"
+   }
+  }
+ },
+ "PATCH /api/depot-supply/{id}": {
+  "type": "object",
+  "properties": {
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "indent_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "indent_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "transport_permit_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "permit_valid_until": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "dispatch_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "expected_delivery_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "brand_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "pack_size_ml": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 5000
+      },
+      "cases": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 100000
+      },
+      "bottles_per_case": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 500
+      },
+      "batch_number": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "brand_id",
+      "pack_size_ml",
+      "cases"
+     ]
+    }
+   }
+  }
+ },
+ "PATCH /api/employees/{id}/status": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "active",
+     "on_leave",
+     "resigned",
+     "terminated"
+    ]
+   },
+   "date_of_leaving": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "status"
+  ]
+ },
+ "PATCH /api/finance/cost-sheets/{id}": {
+  "type": "object",
+  "properties": {
+   "cost_sheet_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 120
+   },
+   "product_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "mrp": {
+    "anyOf": [
+     {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottle_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "effective_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PATCH /api/finance/cost-sheets/lines/{lineId}": {
+  "type": "object",
+  "properties": {
+   "section": {
+    "type": "string",
+    "enum": [
+     "raw_material",
+     "packing",
+     "additional",
+     "tax",
+     "summary"
+    ]
+   },
+   "line_key": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "material_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "rate": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "value_entered": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "sort_order": {
+    "type": "integer",
+    "minimum": -9007199254740991,
+    "maximum": 9007199254740991
+   }
+  }
+ },
+ "PATCH /api/finance/materials/lines/{id}": {
+  "type": "object",
+  "properties": {
+   "material_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "category_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottle_size_ml": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "opening_stock": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "received_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "total_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "production_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "consumed_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "transfer_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "wastage_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "wastage_pct": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "closing_stock": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "rate": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "basic_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "gst_pct": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "gst_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "freight_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "total_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "supplier_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "invoice_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "invoice_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "remarks": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "uom": {
+    "type": "string",
+    "maxLength": 40
+   }
+  }
+ },
+ "PATCH /api/finance/materials/rules/{key}": {
+  "type": "object",
+  "properties": {
+   "mode": {
+    "type": "string"
+   }
+  },
+  "required": [
+   "mode"
+  ]
+ },
+ "PATCH /api/government/brands/{id}": {
+  "type": "object",
+  "properties": {
+   "category": {
+    "type": "string",
+    "enum": [
+     "W",
+     "Y",
+     "G",
+     "E",
+     "V",
+     "R",
+     "B",
+     "M",
+     "L",
+     "T"
+    ]
+   },
+   "name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 200
+   },
+   "is_active": {
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "category"
+  ]
+ },
+ "PATCH /api/inventory/{id}": {
+  "type": "object",
+  "properties": {
+   "reorder_level": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000
+   },
+   "shelf_location": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "reorder_level"
+  ]
+ },
+ "PATCH /api/inventory/barcodes/{productId}": {
+  "type": "object",
+  "properties": {
+   "barcode": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "barcode"
+  ]
+ },
+ "PATCH /api/products/{id}/status": {
+  "type": "object",
+  "properties": {
+   "is_active": {
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "is_active"
+  ]
+ },
+ "PATCH /api/sales-targets/targets/{id}": {
+  "type": "object",
+  "properties": {
+   "period_year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "period_month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   },
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "target_cases": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 9999999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PATCH /api/sales-targets/visits/{id}": {
+  "type": "object",
+  "properties": {
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "outlet_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "planned_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "follow_up_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "type": "string",
+    "enum": [
+     "planned",
+     "missed",
+     "cancelled"
+    ]
+   },
+   "outcome": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PATCH /api/users/{id}/status": {
+  "type": "object",
+  "properties": {
+   "is_active": {
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "is_active"
+  ]
+ },
+ "PATCH /api/vehicles/{id}/status": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "available",
+     "maintenance",
+     "inactive"
+    ]
+   }
+  },
+  "required": [
+   "status"
+  ]
+ },
+ "PATCH /api/website/enquiries/{id}": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "new",
+     "in_progress",
+     "closed"
+    ]
+   }
+  },
+  "required": [
+   "status"
+  ]
+ },
+ "POST /api/attendance/check-in": {
+  "type": "object",
+  "properties": {
+   "employee_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "time": {
+    "type": "string",
+    "format": "date-time",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 300
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "employee_id"
+  ]
+ },
+ "POST /api/attendance/check-out": {
+  "type": "object",
+  "properties": {
+   "employee_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "time": {
+    "type": "string",
+    "format": "date-time",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 300
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "employee_id"
+  ]
+ },
+ "POST /api/attendance/leaves": {
+  "type": "object",
+  "properties": {
+   "employee_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "leave_type": {
+    "type": "string",
+    "enum": [
+     "casual",
+     "sick",
+     "earned",
+     "unpaid",
+     "other"
+    ]
+   },
+   "start_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "end_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "employee_id",
+   "leave_type",
+   "start_date",
+   "end_date",
+   "reason"
+  ]
+ },
+ "POST /api/attendance/leaves/{id}/decision": {
+  "type": "object",
+  "properties": {
+   "decision": {
+    "type": "string",
+    "enum": [
+     "approve",
+     "reject",
+     "cancel"
+    ]
+   },
+   "note": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "decision"
+  ]
+ },
+ "POST /api/attendance/shifts": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 60
+   },
+   "shift_type": {
+    "type": "string",
+    "enum": [
+     "morning",
+     "evening",
+     "night",
+     "custom"
+    ]
+   },
+   "start_time": {
+    "type": "string",
+    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+   },
+   "end_time": {
+    "type": "string",
+    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name",
+   "shift_type",
+   "start_time",
+   "end_time"
+  ]
+ },
+ "POST /api/auth/change-password": {
+  "type": "object",
+  "properties": {
+   "currentPassword": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+   },
+   "newPassword": {
+    "type": "string",
+    "minLength": 8,
+    "maxLength": 128,
+    "allOf": [
+     {
+      "pattern": "[A-Za-z]"
+     },
+     {
+      "pattern": "[0-9]"
+     }
+    ]
+   }
+  },
+  "required": [
+   "currentPassword",
+   "newPassword"
+  ]
+ },
+ "POST /api/auth/forgot-password": {
+  "type": "object",
+  "properties": {
+   "identifier": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 254
+   },
+   "email": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 254
+   }
+  }
+ },
+ "POST /api/auth/login": {
+  "type": "object",
+  "properties": {
+   "identifier": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 254
+   },
+   "password": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+   },
+   "portal": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 40
+   }
+  },
+  "required": [
+   "identifier",
+   "password",
+   "portal"
+  ]
+ },
+ "POST /api/auth/reset-password": {
+  "type": "object",
+  "properties": {
+   "token": {
+    "type": "string",
+    "minLength": 20,
+    "maxLength": 200
+   },
+   "newPassword": {
+    "type": "string",
+    "minLength": 8,
+    "maxLength": 128,
+    "allOf": [
+     {
+      "pattern": "[A-Za-z]"
+     },
+     {
+      "pattern": "[0-9]"
+     }
+    ]
+   }
+  },
+  "required": [
+   "token",
+   "newPassword"
+  ]
+ },
+ "POST /api/batches": {
+  "type": "object",
+  "properties": {
+   "batch_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 40,
+      "pattern": "^[A-Z0-9][A-Z0-9/_.-]*$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "unit_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "brand_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "size_code": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 10
+   },
+   "bottling_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "line_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "shift": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "morning",
+       "afternoon",
+       "night"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "blend_reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "strength_percent": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "planned_cases": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottles_per_case": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "cases_produced": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "loose_bottles": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "rejected_bottles": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 9999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "unit_id",
+   "brand_id",
+   "size_code",
+   "bottling_date",
+   "bottles_per_case"
+  ]
+ },
+ "POST /api/batches/{id}/cancel": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/batches/{id}/qc": {
+  "type": "object",
+  "properties": {
+   "qc_status": {
+    "type": "string",
+    "enum": [
+     "passed",
+     "failed",
+     "on_hold"
+    ]
+   },
+   "qc_remarks": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "qc_status"
+  ]
+ },
+ "POST /api/branches": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "code": {
+    "type": "string",
+    "pattern": "^[A-Z0-9-]{2,20}$"
+   },
+   "address_line": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 300
+   },
+   "city": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "state": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "postal_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "phone": {
+    "type": "string"
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 254,
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "license_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "manager_user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "opening_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "operating_hours": {
+    "type": "object",
+    "properties": {
+     "mon": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "tue": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "wed": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "thu": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "fri": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sat": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sun": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     }
+    },
+    "required": [
+     "mon",
+     "tue",
+     "wed",
+     "thu",
+     "fri",
+     "sat",
+     "sun"
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive",
+     "closed"
+    ]
+   }
+  },
+  "required": [
+   "name",
+   "code",
+   "address_line",
+   "phone",
+   "operating_hours"
+  ]
+ },
+ "POST /api/categories": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "parent_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name"
+  ]
+ },
+ "POST /api/cheques": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "direction": {
+    "type": "string",
+    "enum": [
+     "received",
+     "issued"
+    ]
+   },
+   "cheque_number": {
+    "type": "string",
+    "pattern": "^[0-9]{6,12}$"
+   },
+   "bank_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "account_holder": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "account_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9]{6,20}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "ifsc_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "cheque_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "party_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "customer_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "supplier_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sale_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "purchase_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "direction",
+   "cheque_number",
+   "bank_name",
+   "amount",
+   "cheque_date",
+   "party_name"
+  ]
+ },
+ "POST /api/cheques/{id}/status": {
+  "type": "object",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "deposited",
+     "cleared",
+     "bounced",
+     "cancelled"
+    ]
+   },
+   "date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "status",
+   "date"
+  ]
+ },
+ "POST /api/commissions/calculate": {
+  "type": "object",
+  "properties": {
+   "period_start": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "period_end": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "period_start",
+   "period_end"
+  ]
+ },
+ "POST /api/commissions/records/{id}/decision": {
+  "type": "object",
+  "properties": {
+   "decision": {
+    "type": "string",
+    "enum": [
+     "approve",
+     "pay",
+     "cancel"
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "decision"
+  ]
+ },
+ "POST /api/commissions/rules": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "applies_to": {
+    "type": "string",
+    "enum": [
+     "employee",
+     "branch"
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "rate_type": {
+    "type": "string",
+    "enum": [
+     "percentage",
+     "fixed"
+    ]
+   },
+   "rate": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 10000000
+   },
+   "min_sales": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 999999999
+   },
+   "requires_target": {
+    "default": false,
+    "type": "boolean"
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name",
+   "applies_to",
+   "rate_type",
+   "rate"
+  ]
+ },
+ "POST /api/commissions/targets": {
+  "type": "object",
+  "properties": {
+   "target_type": {
+    "type": "string",
+    "enum": [
+     "employee",
+     "branch"
+    ]
+   },
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "employee_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "period_start": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "period_end": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "target_amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 9999999999
+   }
+  },
+  "required": [
+   "target_type",
+   "branch_id",
+   "period_start",
+   "period_end",
+   "target_amount"
+  ]
+ },
+ "POST /api/compliance": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "doc_type": {
+    "type": "string",
+    "enum": [
+     "excise_licence",
+     "bottling_licence",
+     "brand_label_registration",
+     "fssai",
+     "pollution_control",
+     "factory_licence",
+     "trade_licence",
+     "gst",
+     "transport_permit",
+     "other"
+    ]
+   },
+   "title": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "reference_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "issuing_authority": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "issued_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "valid_from": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "expires_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "renewal_lead_days": {
+    "default": 30,
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 365
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "doc_type",
+   "title",
+   "issued_on",
+   "valid_from",
+   "expires_on"
+  ]
+ },
+ "POST /api/compliance/{id}/archive": {
+  "type": "object",
+  "properties": {
+   "archived": {
+    "default": true,
+    "type": "boolean"
+   }
+  }
+ },
+ "POST /api/compliance/{id}/renew": {
+  "type": "object",
+  "properties": {
+   "reference_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "issuing_authority": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "issued_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "valid_from": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "expires_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "renewal_lead_days": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 365
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "issued_on",
+   "valid_from",
+   "expires_on"
+  ]
+ },
+ "POST /api/customers": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "date_of_birth": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "credit_limit": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive",
+     "blocked"
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "full_name"
+  ]
+ },
+ "POST /api/depot-outlet": {
+  "type": "object",
+  "properties": {
+   "depot_code": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 40
+   },
+   "retailer_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "outlet_code": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 80
+   },
+   "icdc_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "product_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "product_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "brand_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "category": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 40
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "unit_per_case": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 99999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "size": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 40
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "cases": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "bottles": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "mrp": {
+    "type": "number",
+    "minimum": 0.01,
+    "maximum": 99999999
+   },
+   "value": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 999999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "depot_code",
+   "outlet_code",
+   "product_name",
+   "mrp"
+  ]
+ },
+ "POST /api/depot-outlet/bulk/jobs/{id}/start": {
+  "type": "object",
+  "properties": {
+   "column_mapping": {
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "duplicate_policy": {
+    "default": "skip",
+    "type": "string",
+    "enum": [
+     "skip",
+     "insert"
+    ]
+   },
+   "sync_products": {
+    "default": true,
+    "type": "boolean"
+   },
+   "batch_size": {
+    "default": 5000,
+    "type": "integer",
+    "minimum": 500,
+    "maximum": 10000
+   },
+   "resume": {
+    "default": false,
+    "type": "boolean"
+   }
+  }
+ },
+ "POST /api/depot-outlet/import": {
+  "type": "object",
+  "properties": {
+   "replace": {
+    "default": false,
+    "type": "boolean"
+   },
+   "rows": {
+    "minItems": 1,
+    "maxItems": 50000,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "depot_code": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40
+      },
+      "retailer_type": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "outlet_code": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 80
+      },
+      "icdc_date": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "product_code": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 80
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "product_name": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 255
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "brand_name": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "category": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 40
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "unit_per_case": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 99999999
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "size": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 40
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "cases": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "bottles": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "mrp": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 99999999
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "value": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 999999999
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "depot_code",
+      "outlet_code"
+     ]
+    }
+   }
+  },
+  "required": [
+   "rows"
+  ]
+ },
+ "POST /api/depot-outlet/sheets": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 160
+   }
+  },
+  "required": [
+   "name"
+  ]
+ },
+ "POST /api/depot-outlet/sheets/{id}/columns": {
+  "type": "object",
+  "properties": {
+   "label": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 160
+   },
+   "data_type": {
+    "default": "text",
+    "type": "string",
+    "enum": [
+     "text",
+     "number",
+     "date"
+    ]
+   },
+   "indexed": {
+    "default": false,
+    "type": "boolean"
+   },
+   "width_px": {
+    "default": 140,
+    "type": "integer",
+    "minimum": 60,
+    "maximum": 600
+   }
+  },
+  "required": [
+   "label"
+  ]
+ },
+ "POST /api/depot-outlet/sheets/{id}/rows/batch": {
+  "type": "object",
+  "properties": {
+   "upserts": {
+    "default": [],
+    "maxItems": 5000,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "row_ord": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 9007199254740991
+      },
+      "cells": {
+       "type": "object",
+       "propertyNames": {
+        "type": "string"
+       },
+       "additionalProperties": {}
+      }
+     },
+     "required": [
+      "cells"
+     ]
+    }
+   },
+   "deletes": {
+    "default": [],
+    "maxItems": 5000,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+   }
+  }
+ },
+ "POST /api/depot-supply": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "indent_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "indent_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "transport_permit_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "permit_valid_until": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "dispatch_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "expected_delivery_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "brand_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "pack_size_ml": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 5000
+      },
+      "cases": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 100000
+      },
+      "bottles_per_case": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 500
+      },
+      "batch_number": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "brand_id",
+      "pack_size_ml",
+      "cases"
+     ]
+    }
+   }
+  },
+  "required": [
+   "branch_id",
+   "depot_id",
+   "items"
+  ]
+ },
+ "POST /api/depot-supply/{id}/cancel": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/depot-supply/{id}/deliver": {
+  "type": "object",
+  "properties": {
+   "delivered_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "received_by": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "received_by"
+  ]
+ },
+ "POST /api/depot-supply/{id}/dispatch": {
+  "type": "object",
+  "properties": {
+   "transport_permit_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "permit_valid_until": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vehicle_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20,
+      "pattern": "^[A-Za-z0-9/.\\- ]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "dispatch_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "expected_delivery_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "POST /api/depot-supply/{id}/reject": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/documents": {
+  "type": "object",
+  "properties": {
+   "entity_type": {
+    "type": "string",
+    "enum": [
+     "supplier",
+     "purchase",
+     "cheque",
+     "expense",
+     "vehicle",
+     "employee",
+     "receipt",
+     "payment",
+     "compliance_document"
+    ]
+   },
+   "entity_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "doc_type": {
+    "default": "other",
+    "type": "string",
+    "pattern": "^[a-z_]{2,40}$"
+   }
+  },
+  "required": [
+   "entity_type",
+   "entity_id"
+  ]
+ },
+ "POST /api/employees": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "employee_code": {
+    "type": "string",
+    "pattern": "^[A-Z0-9-]{2,20}$"
+   },
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "designation": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "department": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "date_of_joining": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "monthly_salary": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "emergency_contact": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "shift_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "employee_code",
+   "full_name",
+   "monthly_salary"
+  ]
+ },
+ "POST /api/excel/{id}/import": {
+  "type": "object",
+  "properties": {
+   "duplicate_strategy": {
+    "default": "skip",
+    "type": "string",
+    "enum": [
+     "skip",
+     "update"
+    ]
+   },
+   "confirm_overwrite": {
+    "default": false,
+    "type": "boolean"
+   }
+  }
+ },
+ "POST /api/excel/{id}/validate": {
+  "type": "object",
+  "properties": {
+   "column_mapping": {
+    "type": "object",
+    "propertyNames": {
+     "type": "string"
+    },
+    "additionalProperties": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "options": {
+    "default": {},
+    "type": "object",
+    "properties": {
+     "update_stock": {
+      "type": "boolean"
+     },
+     "receive_and_verify": {
+      "type": "boolean"
+     },
+     "expense_status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved"
+      ]
+     }
+    }
+   }
+  },
+  "required": [
+   "column_mapping"
+  ]
+ },
+ "POST /api/excel/preview": {
+  "type": "object",
+  "properties": {
+   "import_type": {
+    "type": "string",
+    "enum": [
+     "sales",
+     "stock",
+     "purchases",
+     "expenses",
+     "attendance",
+     "payments",
+     "suppliers",
+     "products",
+     "customers",
+     "employees",
+     "cheques",
+     "vehicles",
+     "fuel_logs",
+     "maintenance",
+     "batches",
+     "sales_targets"
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sheet_name": {
+    "type": "string",
+    "maxLength": 100
+   }
+  },
+  "required": [
+   "import_type"
+  ]
+ },
+ "POST /api/expenses": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "category": {
+    "type": "string",
+    "enum": [
+     "rent",
+     "electricity",
+     "salaries",
+     "transportation",
+     "maintenance",
+     "other"
+    ]
+   },
+   "description": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "expense_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "payment_method": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "cash",
+       "card",
+       "upi",
+       "bank_transfer",
+       "cheque",
+       "other"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vendor": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "category",
+   "description",
+   "amount",
+   "expense_date"
+  ]
+ },
+ "POST /api/expenses/{id}/decision": {
+  "type": "object",
+  "properties": {
+   "decision": {
+    "type": "string",
+    "enum": [
+     "approve",
+     "reject",
+     "pay"
+    ]
+   },
+   "reason": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "payment_method": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "cash",
+       "card",
+       "upi",
+       "bank_transfer",
+       "cheque",
+       "other"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "decision"
+  ]
+ },
+ "POST /api/finance/cost-sheets": {
+  "type": "object",
+  "properties": {
+   "cost_sheet_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 120
+   },
+   "product_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "mrp": {
+    "anyOf": [
+     {
+      "type": "number",
+      "exclusiveMinimum": 0
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottle_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "effective_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "brand",
+   "product_name"
+  ]
+ },
+ "POST /api/finance/cost-sheets/{id}/lines": {
+  "type": "object",
+  "properties": {
+   "size_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "section": {
+    "type": "string",
+    "enum": [
+     "raw_material",
+     "packing",
+     "additional",
+     "tax",
+     "summary"
+    ]
+   },
+   "line_key": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "material_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "rate": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "value_entered": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "sort_order": {
+    "type": "integer",
+    "minimum": -9007199254740991,
+    "maximum": 9007199254740991
+   }
+  },
+  "required": [
+   "size_id",
+   "section",
+   "material_name"
+  ]
+ },
+ "POST /api/finance/imports/preview": {
+  "type": "object",
+  "properties": {
+   "target": {
+    "type": "string",
+    "enum": [
+     "material_stock",
+     "cost_sheet"
+    ]
+   },
+   "unit_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "target"
+  ]
+ },
+ "POST /api/finance/income": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "category": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 60
+   },
+   "description": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "income_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "payment_method": {
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "cheque",
+     "other"
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "category",
+   "description",
+   "amount",
+   "income_date",
+   "payment_method"
+  ]
+ },
+ "POST /api/finance/income/{id}/void": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 5,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/finance/materials/lines": {
+  "type": "object",
+  "properties": {
+   "period_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "material_name": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 255
+   },
+   "category_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "bottle_size_ml": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "uom": {
+    "default": "Nos",
+    "type": "string",
+    "maxLength": 40
+   },
+   "opening_stock": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "received_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "total_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "production_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "consumed_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "transfer_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "wastage_qty": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "wastage_pct": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "closing_stock": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "rate": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "basic_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "gst_pct": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "gst_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "freight_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "total_amount": {
+    "type": [
+     "number",
+     "null"
+    ]
+   },
+   "supplier_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "invoice_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "invoice_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "remarks": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "period_id",
+   "material_name"
+  ]
+ },
+ "POST /api/finance/materials/periods": {
+  "type": "object",
+  "properties": {
+   "unit_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand_section": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 160
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "period_start": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "period_end": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "statement_label": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 255
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "period_end"
+  ]
+ },
+ "POST /api/government/sheet/import": {
+  "type": "object",
+  "properties": {
+   "year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   },
+   "day": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 31
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "entries": {
+    "maxItems": 5000,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "depot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-fA-F-]{36}$"
+      },
+      "brand_id": {
+       "type": "string",
+       "pattern": "^[0-9a-fA-F-]{36}$"
+      },
+      "quantity": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "market_share_pct": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      }
+     },
+     "required": [
+      "depot_id",
+      "brand_id",
+      "quantity",
+      "market_share_pct"
+     ]
+    }
+   }
+  },
+  "required": [
+   "year",
+   "month",
+   "day",
+   "entries"
+  ]
+ },
+ "POST /api/gps/ingest": {
+  "type": "object",
+  "properties": {
+   "device_id": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 120
+   },
+   "points": {
+    "minItems": 1,
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "latitude": {
+       "type": "number",
+       "minimum": -90,
+       "maximum": 90
+      },
+      "longitude": {
+       "type": "number",
+       "minimum": -180,
+       "maximum": 180
+      },
+      "speed_kmh": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 400
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "heading": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 360
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "accuracy_m": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 100000
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "recorded_at": {
+       "type": "string",
+       "format": "date-time",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+     },
+     "required": [
+      "latitude",
+      "longitude"
+     ]
+    }
+   }
+  },
+  "required": [
+   "device_id",
+   "points"
+  ]
+ },
+ "POST /api/inventory/adjustments": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "product_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "type": {
+    "type": "string",
+    "enum": [
+     "opening",
+     "adjustment",
+     "damage",
+     "expiry"
+    ]
+   },
+   "quantity": {
+    "type": "integer",
+    "minimum": -9007199254740991,
+    "maximum": 9007199254740991
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "product_id",
+   "type",
+   "quantity"
+  ]
+ },
+ "POST /api/inventory/audits": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "seed_inventory": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "branch_id"
+  ]
+ },
+ "POST /api/inventory/audits/{id}/complete": {
+  "type": "object",
+  "properties": {
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "POST /api/inventory/audits/{id}/items": {
+  "type": "object",
+  "properties": {
+   "items": {
+    "minItems": 1,
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "counted_quantity": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 1000000
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "notes": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 500
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "system_quantity": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     "required": [
+      "product_id"
+     ]
+    }
+   }
+  },
+  "required": [
+   "items"
+  ]
+ },
+ "POST /api/inventory/transfers": {
+  "type": "object",
+  "properties": {
+   "from_branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "to_branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 1000000
+      }
+     },
+     "required": [
+      "product_id",
+      "quantity"
+     ]
+    }
+   }
+  },
+  "required": [
+   "from_branch_id",
+   "to_branch_id",
+   "items"
+  ]
+ },
+ "POST /api/inventory/transfers/{id}/cancel": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/payments": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "direction": {
+    "type": "string",
+    "enum": [
+     "in",
+     "out"
+    ]
+   },
+   "party_type": {
+    "type": "string",
+    "enum": [
+     "customer",
+     "supplier",
+     "employee",
+     "other"
+    ]
+   },
+   "customer_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "supplier_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "employee_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sale_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "purchase_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "method": {
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "other"
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "payment_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "received_from": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "direction",
+   "party_type",
+   "amount",
+   "method",
+   "payment_date"
+  ]
+ },
+ "POST /api/payments/{id}/void": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 5,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/products": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "brand": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "category_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "product_type": {
+    "default": "wine",
+    "type": "string",
+    "enum": [
+     "wine",
+     "beer",
+     "spirits",
+     "liqueur",
+     "ready_to_drink",
+     "non_alcoholic",
+     "accessory",
+     "other"
+    ]
+   },
+   "description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "volume_ml": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 100000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "barcode": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z-]{4,40}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sku": {
+    "type": "string",
+    "pattern": "^[A-Z0-9._-]{2,40}$"
+   },
+   "cost_price": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "selling_price": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "mrp": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 99999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "tax_rate": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 100
+   },
+   "tax_inclusive": {
+    "default": true,
+    "type": "boolean"
+   },
+   "hsn_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "alcohol_percentage": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "country_of_origin": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vintage_year": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 1800,
+      "maximum": 2200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "unit": {
+    "default": "bottle",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 20
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   },
+   "parent_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "branch_ids": {
+    "default": [],
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    }
+   },
+   "reorder_level": {
+    "default": 0,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000
+   },
+   "opening_stock": {
+    "default": 0,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000
+   }
+  },
+  "required": [
+   "name",
+   "sku",
+   "cost_price",
+   "selling_price"
+  ]
+ },
+ "POST /api/public/age-verification": {
+  "type": "object",
+  "properties": {
+   "birth_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "confirm": {
+    "type": "boolean",
+    "const": true
+   }
+  },
+  "required": [
+   "birth_date",
+   "confirm"
+  ]
+ },
+ "POST /api/public/enquiries": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 254,
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "phone": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "subject": {
+    "type": "string",
+    "maxLength": 150
+   },
+   "message": {
+    "type": "string",
+    "minLength": 10,
+    "maxLength": 3000
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "string",
+      "const": ""
+     }
+    ]
+   },
+   "website": {
+    "type": "string",
+    "maxLength": 0
+   }
+  },
+  "required": [
+   "name",
+   "message"
+  ]
+ },
+ "POST /api/purchases": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "supplier_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "supplier_invoice": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "purchase_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "expected_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "discount_amount": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "ordered",
+    "type": "string",
+    "enum": [
+     "draft",
+     "ordered"
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 300,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 1000000
+      },
+      "unit_cost": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "tax_rate": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "discount_amount": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "product_id",
+      "quantity",
+      "unit_cost"
+     ]
+    }
+   }
+  },
+  "required": [
+   "branch_id",
+   "supplier_id",
+   "purchase_date",
+   "items"
+  ]
+ },
+ "POST /api/purchases/{id}/cancel": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/purchases/{id}/receipts": {
+  "type": "object",
+  "properties": {
+   "received_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "purchase_item_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     "required": [
+      "purchase_item_id",
+      "quantity"
+     ]
+    }
+   }
+  },
+  "required": [
+   "received_date",
+   "items"
+  ]
+ },
+ "POST /api/purchases/receipts/{receiptId}/reject": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/purchases/receipts/{receiptId}/verify": {
+  "type": "object",
+  "properties": {
+   "update_cost_price": {
+    "default": false,
+    "type": "boolean"
+   }
+  }
+ },
+ "POST /api/sales": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "customer_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 10000
+      }
+     },
+     "required": [
+      "product_id",
+      "quantity"
+     ]
+    }
+   },
+   "discount_type": {
+    "default": "none",
+    "type": "string",
+    "enum": [
+     "none",
+     "percent",
+     "amount"
+    ]
+   },
+   "discount_value": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0
+   },
+   "payment_method": {
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "cheque",
+     "credit"
+    ]
+   },
+   "payment_reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "amount_tendered": {
+    "type": "number",
+    "minimum": 0
+   },
+   "cheque": {
+    "anyOf": [
+     {
+      "type": "object",
+      "properties": {
+       "cheque_number": {
+        "type": "string",
+        "pattern": "^[0-9]{6,12}$"
+       },
+       "bank_name": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 120
+       },
+       "cheque_date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+       },
+       "party_name": {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 150
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "account_last4": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[0-9]{4}$"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "ifsc_code": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "cheque_number",
+       "bank_name",
+       "cheque_date"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "items",
+   "payment_method"
+  ]
+ },
+ "POST /api/sales-targets/targets": {
+  "type": "object",
+  "properties": {
+   "period_year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "period_month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   },
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "brand_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "target_cases": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 9999999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "period_year",
+   "period_month",
+   "depot_id",
+   "target_cases"
+  ]
+ },
+ "POST /api/sales-targets/targets/copy": {
+  "type": "object",
+  "properties": {
+   "from_year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "from_month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   },
+   "to_year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "to_month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   }
+  },
+  "required": [
+   "from_year",
+   "from_month",
+   "to_year",
+   "to_month"
+  ]
+ },
+ "POST /api/sales-targets/visits": {
+  "type": "object",
+  "properties": {
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "depot_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "outlet_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "planned_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "follow_up_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "depot_id",
+   "planned_date"
+  ]
+ },
+ "POST /api/sales-targets/visits/{id}/complete": {
+  "type": "object",
+  "properties": {
+   "outcome": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 2000
+   },
+   "outlet_name": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "follow_up_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "outcome"
+  ]
+ },
+ "POST /api/sales/{id}/returns": {
+  "type": "object",
+  "properties": {
+   "items": {
+    "minItems": 1,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "sale_item_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 10000
+      }
+     },
+     "required": [
+      "sale_item_id",
+      "quantity"
+     ]
+    }
+   },
+   "reason": {
+    "type": "string",
+    "minLength": 5,
+    "maxLength": 500
+   },
+   "restock": {
+    "default": true,
+    "type": "boolean"
+   },
+   "refund_method": {
+    "default": "cash",
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "other"
+    ]
+   }
+  },
+  "required": [
+   "items",
+   "reason"
+  ]
+ },
+ "POST /api/sales/{id}/void": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 5,
+    "maxLength": 500
+   },
+   "refund_method": {
+    "default": "cash",
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "other"
+    ]
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/sales/quote": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 200,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 10000
+      }
+     },
+     "required": [
+      "product_id",
+      "quantity"
+     ]
+    }
+   },
+   "discount_type": {
+    "default": "none",
+    "type": "string",
+    "enum": [
+     "none",
+     "percent",
+     "amount"
+    ]
+   },
+   "discount_value": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0
+   }
+  },
+  "required": [
+   "branch_id",
+   "items"
+  ]
+ },
+ "POST /api/suppliers": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "contact_person": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "city": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "state": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "tax_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "license_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "payment_terms_days": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "opening_balance": {
+    "default": 0,
+    "type": "number",
+    "minimum": -99999999,
+    "maximum": 99999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive"
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "name"
+  ]
+ },
+ "POST /api/users": {
+  "type": "object",
+  "properties": {
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "email": {
+    "type": "string",
+    "maxLength": 254,
+    "format": "email",
+    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+   },
+   "username": {
+    "type": "string",
+    "pattern": "^[a-zA-Z0-9._-]{3,40}$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "role_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "branch_ids": {
+    "default": [],
+    "maxItems": 100,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    }
+   },
+   "password": {
+    "type": "string",
+    "minLength": 8,
+    "maxLength": 128,
+    "allOf": [
+     {
+      "pattern": "[A-Za-z]"
+     },
+     {
+      "pattern": "[0-9]"
+     }
+    ]
+   },
+   "must_change_password": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "full_name",
+   "email",
+   "username",
+   "role_id",
+   "password"
+  ]
+ },
+ "POST /api/users/{id}/reset-password": {
+  "type": "object",
+  "properties": {
+   "new_password": {
+    "type": "string",
+    "minLength": 8,
+    "maxLength": 128,
+    "allOf": [
+     {
+      "pattern": "[A-Za-z]"
+     },
+     {
+      "pattern": "[0-9]"
+     }
+    ]
+   }
+  },
+  "required": [
+   "new_password"
+  ]
+ },
+ "POST /api/vehicles": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "registration_number": {
+    "type": "string",
+    "pattern": "^[A-Z0-9 -]{4,20}$"
+   },
+   "vehicle_type": {
+    "type": "string",
+    "enum": [
+     "van",
+     "truck",
+     "bike",
+     "car",
+     "other"
+    ]
+   },
+   "model": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "capacity": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "fuel_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "petrol",
+       "diesel",
+       "cng",
+       "electric",
+       "hybrid",
+       "other"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "insurance_expiry": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "odometer_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "next_service_due": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "gps_provider": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "gps_device_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "registration_number",
+   "vehicle_type"
+  ]
+ },
+ "POST /api/vehicles/{id}/locations": {
+  "type": "object",
+  "properties": {
+   "latitude": {
+    "type": "number",
+    "minimum": -90,
+    "maximum": 90
+   },
+   "longitude": {
+    "type": "number",
+    "minimum": -180,
+    "maximum": 180
+   },
+   "speed_kmh": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "heading": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "accuracy_m": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "recorded_at": {
+    "type": "string",
+    "format": "date-time",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+   }
+  },
+  "required": [
+   "latitude",
+   "longitude"
+  ]
+ },
+ "POST /api/vehicles/fuel": {
+  "type": "object",
+  "properties": {
+   "vehicle_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "trip_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "fill_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "litres": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 10000
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 10000000
+   },
+   "odometer_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "station": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "create_expense": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "vehicle_id",
+   "fill_date",
+   "litres",
+   "amount"
+  ]
+ },
+ "POST /api/vehicles/maintenance": {
+  "type": "object",
+  "properties": {
+   "vehicle_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "service_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "service_type": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "cost": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 10000000
+   },
+   "odometer_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vendor": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "next_due_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "scheduled",
+    "type": "string",
+    "enum": [
+     "scheduled",
+     "completed"
+    ]
+   },
+   "create_expense": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "vehicle_id",
+   "service_date",
+   "service_type"
+  ]
+ },
+ "POST /api/vehicles/maintenance/{id}/complete": {
+  "type": "object",
+  "properties": {
+   "service_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "cost": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 10000000
+   },
+   "odometer_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "next_due_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "create_expense": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "service_date",
+   "cost"
+  ]
+ },
+ "POST /api/vehicles/trips": {
+  "type": "object",
+  "properties": {
+   "vehicle_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "driver_user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "purpose": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "start_location": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "destination": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "start_lat": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "start_lng": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "dest_lat": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "dest_lng": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "start_odometer": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "start_now": {
+    "default": false,
+    "type": "boolean"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "vehicle_id",
+   "start_location",
+   "destination"
+  ]
+ },
+ "POST /api/vehicles/trips/{id}/cancel": {
+  "type": "object",
+  "properties": {
+   "reason": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   }
+  },
+  "required": [
+   "reason"
+  ]
+ },
+ "POST /api/vehicles/trips/{id}/end": {
+  "type": "object",
+  "properties": {
+   "end_odometer": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "distance_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "POST /api/vehicles/trips/{id}/start": {
+  "type": "object",
+  "properties": {
+   "start_odometer": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "POST /api/website/announcements": {
+  "type": "object",
+  "properties": {
+   "kind": {
+    "type": "string",
+    "enum": [
+     "banner",
+     "announcement",
+     "offer"
+    ]
+   },
+   "title": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "body": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "image_url": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "link_url": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "starts_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "ends_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sort_order": {
+    "default": 0,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000
+   }
+  },
+  "required": [
+   "kind",
+   "title"
+  ]
+ },
+ "POST /api/website/branches/{id}/hours": {
+  "type": "object",
+  "properties": {
+   "hours": {
+    "type": "object",
+    "properties": {
+     "mon": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "tue": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "wed": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "thu": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "fri": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sat": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sun": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     }
+    },
+    "required": [
+     "mon",
+     "tue",
+     "wed",
+     "thu",
+     "fri",
+     "sat",
+     "sun"
+    ]
+   },
+   "note": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "hours"
+  ]
+ },
+ "POST /api/website/content/{key}/restore": {
+  "type": "object",
+  "properties": {
+   "publication_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   }
+  },
+  "required": [
+   "publication_id"
+  ]
+ },
+ "POST /api/website/products/bulk": {
+  "type": "object",
+  "properties": {
+   "product_ids": {
+    "minItems": 1,
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    }
+   },
+   "action": {
+    "type": "string",
+    "enum": [
+     "publish",
+     "unpublish",
+     "feature",
+     "unfeature"
+    ]
+   }
+  },
+  "required": [
+   "product_ids",
+   "action"
+  ]
+ },
+ "PUT /api/attendance/mark": {
+  "type": "object",
+  "properties": {
+   "date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "entries": {
+    "minItems": 1,
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "employee_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "status": {
+       "type": "string",
+       "enum": [
+        "present",
+        "absent",
+        "half_day",
+        "leave",
+        "holiday"
+       ]
+      },
+      "check_in": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "check_out": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "notes": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 300
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "employee_id",
+      "status"
+     ]
+    }
+   }
+  },
+  "required": [
+   "date",
+   "entries"
+  ]
+ },
+ "PUT /api/attendance/shifts/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 60
+   },
+   "shift_type": {
+    "type": "string",
+    "enum": [
+     "morning",
+     "evening",
+     "night",
+     "custom"
+    ]
+   },
+   "start_time": {
+    "type": "string",
+    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+   },
+   "end_time": {
+    "type": "string",
+    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name",
+   "shift_type",
+   "start_time",
+   "end_time"
+  ]
+ },
+ "PUT /api/branches/{id}": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "code": {
+    "type": "string",
+    "pattern": "^[A-Z0-9-]{2,20}$"
+   },
+   "address_line": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 300
+   },
+   "city": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "state": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "postal_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "phone": {
+    "type": "string"
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 254,
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "license_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "manager_user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "opening_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "operating_hours": {
+    "type": "object",
+    "properties": {
+     "mon": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "tue": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "wed": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "thu": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "fri": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sat": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     },
+     "sun": {
+      "type": "object",
+      "properties": {
+       "closed": {
+        "type": "boolean"
+       },
+       "open": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       },
+       "close": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+       }
+      },
+      "required": [
+       "closed",
+       "open",
+       "close"
+      ]
+     }
+    },
+    "required": [
+     "mon",
+     "tue",
+     "wed",
+     "thu",
+     "fri",
+     "sat",
+     "sun"
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive",
+     "closed"
+    ]
+   }
+  },
+  "required": [
+   "name",
+   "code",
+   "address_line",
+   "phone",
+   "operating_hours"
+  ]
+ },
+ "PUT /api/categories/{id}": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "parent_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name"
+  ]
+ },
+ "PUT /api/cheques/{id}": {
+  "type": "object",
+  "properties": {
+   "cheque_number": {
+    "type": "string",
+    "pattern": "^[0-9]{6,12}$"
+   },
+   "bank_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120
+   },
+   "account_holder": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "account_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9]{6,20}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "ifsc_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "cheque_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "party_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "customer_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "supplier_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "cheque_number",
+   "bank_name",
+   "amount",
+   "cheque_date",
+   "party_name"
+  ]
+ },
+ "PUT /api/commissions/rules/{id}": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 100
+   },
+   "applies_to": {
+    "type": "string",
+    "enum": [
+     "employee",
+     "branch"
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "rate_type": {
+    "type": "string",
+    "enum": [
+     "percentage",
+     "fixed"
+    ]
+   },
+   "rate": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 10000000
+   },
+   "min_sales": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 999999999
+   },
+   "requires_target": {
+    "default": false,
+    "type": "boolean"
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name",
+   "applies_to",
+   "rate_type",
+   "rate"
+  ]
+ },
+ "PUT /api/commissions/targets/{id}": {
+  "type": "object",
+  "properties": {
+   "target_type": {
+    "type": "string",
+    "enum": [
+     "employee",
+     "branch"
+    ]
+   },
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "employee_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "period_start": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "period_end": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "target_amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 9999999999
+   }
+  },
+  "required": [
+   "target_type",
+   "branch_id",
+   "period_start",
+   "period_end",
+   "target_amount"
+  ]
+ },
+ "PUT /api/customers/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "date_of_birth": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "credit_limit": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive",
+     "blocked"
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "full_name"
+  ]
+ },
+ "PUT /api/employees/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "employee_code": {
+    "type": "string",
+    "pattern": "^[A-Z0-9-]{2,20}$"
+   },
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "designation": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "department": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "date_of_joining": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "monthly_salary": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "emergency_contact": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "shift_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "employee_code",
+   "full_name",
+   "monthly_salary"
+  ]
+ },
+ "PUT /api/expenses/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "category": {
+    "type": "string",
+    "enum": [
+     "rent",
+     "electricity",
+     "salaries",
+     "transportation",
+     "maintenance",
+     "other"
+    ]
+   },
+   "description": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "expense_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "payment_method": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "cash",
+       "card",
+       "upi",
+       "bank_transfer",
+       "cheque",
+       "other"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vendor": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "category",
+   "description",
+   "amount",
+   "expense_date"
+  ]
+ },
+ "PUT /api/finance/income/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "category": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 60
+   },
+   "description": {
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 500
+   },
+   "amount": {
+    "type": "number",
+    "exclusiveMinimum": 0,
+    "maximum": 99999999
+   },
+   "income_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "payment_method": {
+    "type": "string",
+    "enum": [
+     "cash",
+     "card",
+     "upi",
+     "bank_transfer",
+     "cheque",
+     "other"
+    ]
+   },
+   "reference": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "category",
+   "description",
+   "amount",
+   "income_date",
+   "payment_method"
+  ]
+ },
+ "PUT /api/government/sheet": {
+  "type": "object",
+  "properties": {
+   "year": {
+    "type": "integer",
+    "minimum": 2000,
+    "maximum": 2100
+   },
+   "month": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 12
+   },
+   "day": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 31
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "entries": {
+    "maxItems": 5000,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "depot_id": {
+       "type": "string",
+       "pattern": "^[0-9a-fA-F-]{36}$"
+      },
+      "brand_id": {
+       "type": "string",
+       "pattern": "^[0-9a-fA-F-]{36}$"
+      },
+      "quantity": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "market_share_pct": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      }
+     },
+     "required": [
+      "depot_id",
+      "brand_id",
+      "quantity",
+      "market_share_pct"
+     ]
+    }
+   }
+  },
+  "required": [
+   "year",
+   "month",
+   "day",
+   "entries"
+  ]
+ },
+ "PUT /api/products/{id}": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "brand": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "category_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "product_type": {
+    "default": "wine",
+    "type": "string",
+    "enum": [
+     "wine",
+     "beer",
+     "spirits",
+     "liqueur",
+     "ready_to_drink",
+     "non_alcoholic",
+     "accessory",
+     "other"
+    ]
+   },
+   "description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "volume_ml": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 100000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "barcode": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z-]{4,40}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sku": {
+    "type": "string",
+    "pattern": "^[A-Z0-9._-]{2,40}$"
+   },
+   "cost_price": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "selling_price": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 99999999
+   },
+   "mrp": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 99999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "tax_rate": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 100
+   },
+   "tax_inclusive": {
+    "default": true,
+    "type": "boolean"
+   },
+   "hsn_code": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "alcohol_percentage": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "country_of_origin": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "vintage_year": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 1800,
+      "maximum": 2200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "unit": {
+    "default": "bottle",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 20
+   },
+   "is_active": {
+    "default": true,
+    "type": "boolean"
+   }
+  },
+  "required": [
+   "name",
+   "sku",
+   "cost_price",
+   "selling_price"
+  ]
+ },
+ "PUT /api/products/{id}/branches": {
+  "type": "object",
+  "properties": {
+   "assignments": {
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "branch_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "is_active": {
+       "type": "boolean"
+      },
+      "reorder_level": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 1000000
+      }
+     },
+     "required": [
+      "branch_id",
+      "is_active",
+      "reorder_level"
+     ]
+    }
+   }
+  },
+  "required": [
+   "assignments"
+  ]
+ },
+ "PUT /api/purchases/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "supplier_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "supplier_invoice": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "purchase_date": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+   },
+   "expected_date": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "discount_amount": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "ordered",
+    "type": "string",
+    "enum": [
+     "draft",
+     "ordered"
+    ]
+   },
+   "items": {
+    "minItems": 1,
+    "maxItems": 300,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "product_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "quantity": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "maximum": 1000000
+      },
+      "unit_cost": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "tax_rate": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "discount_amount": {
+       "default": 0,
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "product_id",
+      "quantity",
+      "unit_cost"
+     ]
+    }
+   }
+  },
+  "required": [
+   "branch_id",
+   "supplier_id",
+   "purchase_date",
+   "items"
+  ]
+ },
+ "PUT /api/roles/{id}/permissions": {
+  "type": "object",
+  "properties": {
+   "permissions": {
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "pattern": "^[a-z_]+\\.(view|create|update|delete)$"
+    }
+   }
+  },
+  "required": [
+   "permissions"
+  ]
+ },
+ "PUT /api/settings/business-rules": {
+  "type": "object",
+  "properties": {
+   "max_discount_percent": {
+    "default": 0,
+    "type": "number",
+    "minimum": 0,
+    "maximum": 100
+   },
+   "sale_void_window_hours": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8760
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "return_window_days": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notify_new_sales": {
+    "default": true,
+    "type": "boolean"
+   },
+   "receipt_footer": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PUT /api/settings/company-profile": {
+  "type": "object",
+  "properties": {
+   "name": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 150
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "legal_name": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 200
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "gstin": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "phone": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 30
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "email": {
+    "default": null,
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 254
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "PUT /api/suppliers/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "contact_person": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120,
+      "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "email": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "email",
+      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "address": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 400
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "city": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "state": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "tax_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "license_number": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "payment_terms_days": {
+    "anyOf": [
+     {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "opening_balance": {
+    "default": 0,
+    "type": "number",
+    "minimum": -99999999,
+    "maximum": 99999999
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "status": {
+    "default": "active",
+    "type": "string",
+    "enum": [
+     "active",
+     "inactive"
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "name"
+  ]
+ },
+ "PUT /api/suppliers/{id}/products": {
+  "type": "object",
+  "properties": {
+   "product_ids": {
+    "maxItems": 2000,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    }
+   }
+  },
+  "required": [
+   "product_ids"
+  ]
+ },
+ "PUT /api/units/sheet": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "report_date": {
+    "type": "string",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "entries": {
+    "maxItems": 2000,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "brand_id": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+      },
+      "size_code": {
+       "type": "string",
+       "enum": [
+        "Q",
+        "P",
+        "N",
+        "D"
+       ]
+      },
+      "ob_cases": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "day_production": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      },
+      "day_dispatches": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 99999999
+      }
+     },
+     "required": [
+      "brand_id",
+      "size_code",
+      "ob_cases",
+      "day_production",
+      "day_dispatches"
+     ]
+    }
+   }
+  },
+  "required": [
+   "branch_id",
+   "report_date",
+   "entries"
+  ]
+ },
+ "PUT /api/users/{id}": {
+  "type": "object",
+  "properties": {
+   "full_name": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 120,
+    "pattern": "^[\\p{L}\\p{M}\\s.'-]+$"
+   },
+   "email": {
+    "type": "string",
+    "maxLength": 254,
+    "format": "email",
+    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+   },
+   "username": {
+    "type": "string",
+    "pattern": "^[a-zA-Z0-9._-]{3,40}$"
+   },
+   "phone": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "role_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "branch_ids": {
+    "default": [],
+    "maxItems": 100,
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid",
+     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+    }
+   }
+  },
+  "required": [
+   "full_name",
+   "email",
+   "username",
+   "role_id"
+  ]
+ },
+ "PUT /api/users/{id}/permissions": {
+  "type": "object",
+  "properties": {
+   "overrides": {
+    "maxItems": 500,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "type": "string",
+       "pattern": "^[a-z_]+\\.(view|create|update|delete)$"
+      },
+      "granted": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "code",
+      "granted"
+     ]
+    }
+   }
+  },
+  "required": [
+   "overrides"
+  ]
+ },
+ "PUT /api/vehicles/{id}": {
+  "type": "object",
+  "properties": {
+   "branch_id": {
+    "type": "string",
+    "format": "uuid",
+    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+   },
+   "registration_number": {
+    "type": "string",
+    "pattern": "^[A-Z0-9 -]{4,20}$"
+   },
+   "vehicle_type": {
+    "type": "string",
+    "enum": [
+     "van",
+     "truck",
+     "bike",
+     "car",
+     "other"
+    ]
+   },
+   "model": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 100
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "capacity": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 60
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "fuel_type": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "petrol",
+       "diesel",
+       "cng",
+       "electric",
+       "hybrid",
+       "other"
+      ]
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "driver_user_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "insurance_expiry": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "odometer_km": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 9999999
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "next_service_due": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "gps_provider": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 80
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "gps_device_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 120
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "notes": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "branch_id",
+   "registration_number",
+   "vehicle_type"
+  ]
+ },
+ "PUT /api/vehicles/trips/{id}/places": {
+  "type": "object",
+  "properties": {
+   "start_location": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "destination": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "start_lat": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "start_lng": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "dest_lat": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "dest_lng": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  },
+  "required": [
+   "start_location",
+   "destination"
+  ]
+ },
+ "PUT /api/website/announcements/{id}": {
+  "type": "object",
+  "properties": {
+   "kind": {
+    "type": "string",
+    "enum": [
+     "banner",
+     "announcement",
+     "offer"
+    ]
+   },
+   "title": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 150
+   },
+   "body": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "image_url": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "link_url": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "branch_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "starts_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "ends_on": {
+    "anyOf": [
+     {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "sort_order": {
+    "default": 0,
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000
+   }
+  },
+  "required": [
+   "kind",
+   "title"
+  ]
+ },
+ "PUT /api/website/branches/{id}": {
+  "type": "object",
+  "properties": {
+   "is_published": {
+    "type": "boolean"
+   },
+   "public_description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 2000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "latitude": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "longitude": {
+    "anyOf": [
+     {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "map_url": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 1000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "show_availability": {
+    "type": "boolean"
+   },
+   "special_closures": {
+    "maxItems": 60,
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "date": {
+       "type": "string",
+       "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "reason": {
+       "default": "",
+       "type": "string",
+       "maxLength": 150
+      }
+     },
+     "required": [
+      "date"
+     ]
+    }
+   }
+  }
+ },
+ "PUT /api/website/products/{id}": {
+  "type": "object",
+  "properties": {
+   "is_published": {
+    "type": "boolean"
+   },
+   "public_description": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 3000
+     },
+     {
+      "type": "null"
+     }
+    ]
+   },
+   "is_featured": {
+    "type": "boolean"
+   },
+   "sort_order": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 10000
+   },
+   "is_restricted": {
+    "type": "boolean"
+   },
+   "restriction_note": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 500
+     },
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ }
+}
