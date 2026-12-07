@@ -10,6 +10,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 export function requireCsrfHeader(req: Request, _res: Response, next: NextFunction) {
   if (SAFE_METHODS.has(req.method)) return next();
+  // Service-key calls carry no cookie, so there is nothing for a cross-site form to ride on.
+  if (req.get('x-api-key') !== undefined) return next();
   if (req.get('X-Requested-With') !== 'XMLHttpRequest') {
     throw forbidden('Missing request verification header', 'CSRF_REJECTED');
   }
