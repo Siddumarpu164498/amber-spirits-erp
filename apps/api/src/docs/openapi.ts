@@ -82,7 +82,7 @@ export function buildOpenApiSpec(mounts: DocsMount[]) {
       if (hasBody) {
         operation.requestBody = { content: { 'application/json': { schema: requestBodies[`${route.method.toUpperCase()} ${path}`] ?? { type: 'object', additionalProperties: true } } } };
       }
-      if (mount.secured) operation.security = [{ sessionCookie: [] }];
+      if (mount.secured) operation.security = [{ serviceKey: [] }, { sessionCookie: [] }];
       else if (mount.apiKey) operation.security = [{ gpsKey: [] }];
       else operation.security = [];
       (paths[path] ??= {})[route.method] = operation;
@@ -95,13 +95,14 @@ export function buildOpenApiSpec(mounts: DocsMount[]) {
       title: 'Amber Spirits ERP API',
       version: '1.0.0',
       description:
-        'Generated from the live Express routers (paths and methods). Sign in via `POST /api/auth/login` in the same browser ' +
+        'Generated from the live Express routers (paths and methods). Click **Authorize** and enter the service key (`X-API-Key`), or sign in via `POST /api/auth/login` in the same browser ' +
         'tab first — the session is an httpOnly cookie, so "Try it out" then works. Unsafe methods send `X-Requested-With: XMLHttpRequest` automatically.',
     },
     servers: [{ url: '/' }],
     tags: [...tags.values()].sort().map((name) => ({ name })),
     components: {
       securitySchemes: {
+        serviceKey: { type: 'apiKey', in: 'header', name: 'X-API-Key', description: 'Service key (SERVICE_API_KEY). Acts as the configured service user.' },
         sessionCookie: { type: 'apiKey', in: 'cookie', name: 'wsm_session', description: 'Set by POST /api/auth/login (httpOnly).' },
         gpsKey: { type: 'apiKey', in: 'header', name: 'x-gps-key' },
       },

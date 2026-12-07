@@ -29,6 +29,10 @@ const schema = z
     /** Express "trust proxy" hops — set to the number of reverse proxies in front of the API. */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
     LOG_FORMAT: z.enum(['dev', 'combined', 'json']).optional(),
+    /** Service API key (min 32 chars) sent as `X-API-Key`; acts as SERVICE_API_KEY_USER. Both unset = disabled. */
+    SERVICE_API_KEY: z.string().min(32, 'SERVICE_API_KEY must be at least 32 characters').optional(),
+    /** Email or username of the existing active user the service key acts as (its role limits what the key can do). */
+    SERVICE_API_KEY_USER: z.string().trim().min(1).optional(),
     /** Swagger UI at /api/docs. Defaults to on outside production. */
     ENABLE_API_DOCS: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
 

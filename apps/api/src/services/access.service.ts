@@ -68,6 +68,10 @@ export async function loadAuthContextBySessionHash(tokenHash: string): Promise<A
     await query(`update sessions set last_seen_at = now() where id = $1`, [row.session_id]);
   }
 
+  return buildAuthContext(row);
+}
+
+async function buildAuthContext(row: SessionUserRow): Promise<AuthContext> {
   const user: AuthUser = {
     id: row.user_id,
     fullName: row.full_name,
@@ -98,6 +102,28 @@ export async function loadAuthContextBySessionHash(tokenHash: string): Promise<A
     branches,
     isCompanyWide: user.role.scope === 'company',
   };
+}
+
+/** Nil UUID: a service-key request has no session row, but session-scoped queries still need a valid uuid. */
+const SERVICE_SESSION_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Auth context for a machine caller (service API key): acts as the configured user, so the user's role,
+ * extra grants and branch scope all apply. Returns null if the user is missing or inactive.
+ */
+export async function loadAuthContextForServiceUser(identifier: string): Promise<AuthContext | null> {
+  const row = await queryOne<SessionUserRow>(
+    `select $2::text as session_id, now() as last_seen_at,
+            u.id as user_id, u.full_name, u.email, u.username, u.phone, u.avatar_url, u.is_active,
+            false as must_change_password, u.last_login_at,
+            r.id as role_id, r.code as role_code, r.name as role_name, r.scope as role_scope, r.level as role_level
+       from users u join roles r on r.id = u.role_id
+      where lower(u.email) = lower($1) or lower(u.username) = lower($1)
+      limit 1`,
+    [identifier, SERVICE_SESSION_ID],
+  );
+  if (!row || !row.is_active) return null;
+  return buildAuthContext(row);
 }
 
 export function hasPermission(auth: AuthContext, permission: string) {
