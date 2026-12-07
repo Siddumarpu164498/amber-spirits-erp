@@ -5,7 +5,7 @@ on:
     inputs:
       app_url:
         description: Site the app opens (the deployed ERP)
-        default: https://amber-spirits-api.onrender.com
+        default: https://amber-spirits-web.onrender.com
         required: true
 
 permissions:
