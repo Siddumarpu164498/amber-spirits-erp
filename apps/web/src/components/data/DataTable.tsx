@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronsUpDown, Inbox } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown, Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { Pagination } from '@/components/ui/Misc'
@@ -74,9 +74,103 @@ export function DataTable<T>({
     return <ErrorState message={errorMessage(error)} onRetry={onRetry} />
   }
 
+  // Phones get a stacked card list instead of a sideways-scrolling table (Excel-style grids keep the table).
+  const useCards = !bordered
+  const labelled = (column: Column<T>) => typeof column.header === 'string' && column.header.trim() !== ''
+  const [titleColumn, ...restColumns] = columns
+  const cardColumns = restColumns
+  const actionColumns = cardColumns.filter((c) => !labelled(c))
+  const dataColumns = cardColumns.filter((c) => labelled(c) && !c.hideOnMobile)
+  // Secondary columns (hideOnMobile) tuck into an expandable "More details" so cards stay short.
+  const moreColumns = cardColumns.filter((c) => labelled(c) && c.hideOnMobile)
+  const renderCell = (column: Column<T>, row: T, index: number) =>
+    column.render ? column.render(row, index) : String((row as Record<string, unknown>)[column.key] ?? '—')
+
   return (
     <div className={cn('relative', className)}>
-      <div className="overflow-x-auto overscroll-x-contain">
+      {useCards && !showSkeleton && !!rows?.length && (
+        <ul className="divide-y divide-zinc-100 md:hidden dark:divide-white/5">
+          {rows.map((row, index) => (
+            <li
+              key={rowKey(row)}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={cn(
+                'px-4 py-3.5 transition-colors',
+                onRowClick && 'cursor-pointer active:bg-wine-50/60 dark:active:bg-white/[0.04]',
+                rowClassName?.(row),
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                {titleColumn && (
+                  <div className="min-w-0 flex-1 text-sm font-medium break-words text-zinc-900 dark:text-zinc-100">
+                    {renderCell(titleColumn, row, index)}
+                  </div>
+                )}
+                {actionColumns.length > 0 && (
+                  <div className="-my-1 -mr-1 flex shrink-0 items-center gap-1" onClick={(event) => event.stopPropagation()}>
+                    {actionColumns.map((column) => (
+                      <div key={column.key}>{renderCell(column, row, index)}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {dataColumns.length > 0 && (
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                  {dataColumns.map((column) => (
+                    <div key={column.key} className="min-w-0">
+                      <dt className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                        {column.header}
+                      </dt>
+                      <dd className="mt-0.5 text-[13px] font-medium break-words text-zinc-800 dark:text-zinc-200">
+                        {renderCell(column, row, index)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {moreColumns.length > 0 && (
+                <details className="group mt-2" onClick={(event) => event.stopPropagation()}>
+                  <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-wine-700 dark:text-wine-300 [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">More details</span>
+                    <span className="hidden group-open:inline">Hide details</span>
+                    <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-zinc-50/80 p-3 dark:bg-white/[0.03]">
+                    {moreColumns.map((column) => (
+                      <div key={column.key} className="min-w-0">
+                        <dt className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                          {column.header}
+                        </dt>
+                        <dd className="mt-0.5 text-[13px] font-medium break-words text-zinc-800 dark:text-zinc-200">
+                          {renderCell(column, row, index)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {useCards && !showSkeleton && !!rows?.length && !!footer && (
+        <div className="overflow-x-auto border-t-2 border-zinc-200 bg-zinc-50/70 md:hidden dark:border-white/10 dark:bg-white/[0.02]">
+          <table className="w-full min-w-full text-xs font-semibold">
+            <tfoot>{footer}</tfoot>
+          </table>
+        </div>
+      )}
+      {useCards && showSkeleton && (
+        <div className="space-y-3 p-4 md:hidden">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={cn('overflow-x-auto overscroll-x-contain', useCards && 'hidden md:block')}>
         <table
           className={cn(
             'w-full min-w-full text-xs sm:text-sm',

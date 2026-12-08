@@ -209,7 +209,6 @@ export function ProductsPage() {
         key: 'brand',
         header: 'Brand',
         sortKey: 'brand',
-        hideOnMobile: true,
         render: (p) =>
           p.brand ? (
             <Badge tone="wine">{p.brand}</Badge>
@@ -221,7 +220,6 @@ export function ProductsPage() {
         key: 'volume',
         header: 'Bottle size',
         sortKey: 'volume_ml',
-        hideOnMobile: true,
         render: (p) => formatBottleSize(p.volume_ml),
       },
       {
@@ -271,7 +269,6 @@ export function ProductsPage() {
         header: 'Selling',
         sortKey: 'selling_price',
         align: 'right',
-        hideOnMobile: true,
         render: (p) => formatCurrency(p.selling_price),
       },
       {
