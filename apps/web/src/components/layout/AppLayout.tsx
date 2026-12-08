@@ -53,7 +53,7 @@ export function AppLayout() {
             <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
               <button
                 onClick={toggle}
-                className="flex size-10 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-white/5 dark:hover:text-zinc-100"
+                className="shrink-0 flex size-10 items-center justify-center rounded-xl text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-white/5 dark:hover:text-zinc-100"
                 aria-label="Toggle theme"
               >
                 {resolved === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}

@@ -40,15 +40,15 @@ export function MiniStat({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'surface flex w-full items-center gap-3 p-4 text-left transition',
+        'surface flex w-full items-center gap-2.5 p-3 text-left transition sm:gap-3 sm:p-4',
         onClick && 'hover:-translate-y-0.5 hover:shadow-lg hover:shadow-zinc-900/5',
         active && 'ring-2 ring-wine-500',
       )}
     >
-      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-5', TILE_TONES[tone])}>{icon}</span>
+      <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10 [&_svg]:size-4 sm:[&_svg]:size-5', TILE_TONES[tone])}>{icon}</span>
       <div className="min-w-0">
-        <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{label}</p>
-        {loading ? <Skeleton className="mt-1 h-5 w-16" /> : <p className="truncate text-lg font-bold text-zinc-900 dark:text-white">{value}</p>}
+        <p className="text-xs leading-tight text-zinc-500 sm:truncate dark:text-zinc-400">{label}</p>
+        {loading ? <Skeleton className="mt-1 h-5 w-16" /> : <p className="truncate text-base font-bold text-zinc-900 sm:text-lg dark:text-white">{value}</p>}
         {hint && !loading && <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{hint}</p>}
       </div>
     </Tag>

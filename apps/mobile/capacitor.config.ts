@@ -8,12 +8,19 @@ const config: CapacitorConfig = {
   appId: 'com.amberspirits.erp',
   appName: 'Amber ERP',
   webDir: 'www',
+  // Dark window behind the WebView so nothing flashes white around the status/navigation bars.
+  backgroundColor: '#0a0a0a',
   server: {
     url: appUrl,
     cleartext: false,
     allowNavigation: [new URL(appUrl).hostname],
   },
-  android: { allowMixedContent: false },
+  android: {
+    allowMixedContent: false,
+    // Android 15+ draws apps edge-to-edge; this keeps the web page below the status bar and above the
+    // navigation bar instead of sliding underneath them (which made headers overlap the clock/battery).
+    adjustMarginsForEdgeToEdge: 'force',
+  },
 };
 
 export default config;

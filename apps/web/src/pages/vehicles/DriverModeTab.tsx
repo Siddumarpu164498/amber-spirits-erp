@@ -187,7 +187,7 @@ export function DriverModeTab() {
     <div className="mx-auto max-w-xl space-y-4">
       <Card className="p-5">
         <div className="mb-4 flex items-start gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300">
+          <span className="shrink-0 flex size-11 items-center justify-center rounded-2xl bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300">
             <MapPinned className="size-5" />
           </span>
           <div>

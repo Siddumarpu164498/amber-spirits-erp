@@ -160,7 +160,7 @@ export function LiveMapTab() {
               <FlyTo target={focus} />
             </MapView>
             {positioned.length === 0 && !selected && (
-              <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] mx-auto max-w-md rounded-xl bg-white/95 px-4 py-3 text-center text-sm shadow-lg ring-1 ring-zinc-200 dark:bg-zinc-900/95 dark:ring-white/10">
+              <div className="pointer-events-none absolute inset-x-3 bottom-9 z-[500] sm:top-3 sm:bottom-auto mx-auto max-w-md rounded-xl bg-white/95 px-4 py-3 text-center text-sm shadow-lg ring-1 ring-zinc-200 dark:bg-zinc-900/95 dark:ring-white/10">
                 <p className="font-medium text-zinc-900 dark:text-white">No live GPS positions yet</p>
                 <p className="mt-0.5 text-xs text-zinc-500">
                   Vehicles appear here when a driver turns on location sharing in Driver mode during a trip, or when a GPS device reports in.

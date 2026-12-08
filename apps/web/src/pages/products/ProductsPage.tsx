@@ -192,9 +192,9 @@ export function ProductsPage() {
         render: (p) => (
           <div className="flex min-w-0 items-center gap-3">
             {p.image_url ? (
-              <img src={p.image_url} alt="" className="size-10 rounded-xl object-cover" />
+              <img src={p.image_url} alt="" className="shrink-0 size-10 rounded-xl object-cover" />
             ) : (
-              <span className="flex size-10 items-center justify-center rounded-xl bg-wine-50 text-wine-700 dark:bg-wine-500/10">
+              <span className="shrink-0 flex size-10 items-center justify-center rounded-xl bg-wine-50 text-wine-700 dark:bg-wine-500/10">
                 <Package className="size-4" />
               </span>
             )}

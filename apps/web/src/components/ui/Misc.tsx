@@ -107,7 +107,10 @@ export function Dropdown({ trigger, children, align = 'right', className }: Drop
       {open && (
         <div
           className={cn(
-            'surface absolute z-40 mt-2 origin-top animate-scale-in overflow-hidden shadow-xl shadow-zinc-900/10 dark:shadow-black/40',
+            // Opaque panel (the card surface is translucent in dark mode, which let the page show through the menu).
+            // On phones it is pinned under the header at full width so it can never run off-screen.
+            'surface absolute z-40 mt-2 origin-top animate-scale-in overflow-hidden bg-white! shadow-xl shadow-zinc-900/10 dark:bg-zinc-900! dark:shadow-black/40',
+            'max-sm:fixed max-sm:top-[calc(env(safe-area-inset-top)+3.75rem)] max-sm:right-3! max-sm:left-3! max-sm:mt-0 max-sm:w-auto! max-sm:max-h-[calc(100dvh-5rem)] max-sm:overflow-y-auto',
             align === 'right' ? 'right-0' : 'left-0',
             className,
           )}

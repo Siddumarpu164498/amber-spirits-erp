@@ -122,7 +122,7 @@ export function ResetPasswordPage() {
         </div>
       ) : (
         <>
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-gold-300">
+          <span className="shrink-0 flex size-12 items-center justify-center rounded-2xl bg-white/10 text-gold-300">
             <KeyRound className="size-6" />
           </span>
           <h2 className="mt-5 font-display text-3xl font-bold text-white">Set a new password</h2>
@@ -191,7 +191,7 @@ export function ForceChangePasswordPage() {
       subheading="Your administrator issued a temporary password. Choose a personal password before continuing."
       highlights={['Other sessions are signed out', 'Your password is stored as a salted hash', 'You can change it anytime in Settings']}
     >
-      <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10 text-gold-300">
+      <span className="shrink-0 flex size-12 items-center justify-center rounded-2xl bg-white/10 text-gold-300">
         <ShieldCheck className="size-6" />
       </span>
       <h2 className="mt-5 font-display text-3xl font-bold text-white">Change your password</h2>
