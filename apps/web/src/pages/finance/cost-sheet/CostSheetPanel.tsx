@@ -204,7 +204,7 @@ function CostSheetRegister({
     <div className="space-y-5">
       <FinanceRulesBanner warnings={[...new Set(warnings)]} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="Cost sheets"
           value={dash.data?.data?.total != null ? formatNumber(dash.data.data.total) : '…'}

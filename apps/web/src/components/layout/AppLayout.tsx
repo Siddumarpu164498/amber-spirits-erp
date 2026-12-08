@@ -64,7 +64,7 @@ export function AppLayout() {
             </div>
           </div>
         </header>
-        <main key={location.pathname} className="mx-auto max-w-[1600px] min-w-0 animate-slide-up px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <main key={location.pathname} className="mx-auto max-w-[1600px] min-w-0 animate-slide-up px-3 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8">
           <Outlet />
         </main>
       </div>

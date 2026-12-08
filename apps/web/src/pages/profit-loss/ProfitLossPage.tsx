@@ -140,7 +140,7 @@ export function ProfitLossPage() {
         <Card><ErrorState message={errorMessage(query.error)} onRetry={query.reload} /></Card>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <StatCard label="Net revenue" value={formatCurrency(lines?.net_revenue)} icon={<TrendingUp />} accent="wine" loading={loading} hint="Excludes tax" />
             <StatCard label="Gross profit" value={formatCurrency(lines?.gross_profit)} icon={<Scale />} accent="gold" loading={loading} hint={lines?.gross_margin_percent != null ? `${lines.gross_margin_percent}% margin` : undefined} />
             <StatCard label="Expenses" value={formatCurrency(lines?.total_expenses)} icon={<TrendingDown />} accent="amber" loading={loading} />

@@ -84,6 +84,13 @@
 }
 
 @layer components {
+  /* Two-column tile grids on phones: let a lone last tile span the row instead of leaving a gap. */
+  @media (max-width: 639px) {
+    .grid.grid-cols-2 > :last-child:nth-child(odd) {
+      grid-column: span 2;
+    }
+  }
+
   .surface {
     @apply rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:border-white/[0.06] dark:bg-zinc-900/70;
   }
@@ -91,7 +98,7 @@
     @apply mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300;
   }
   .field {
-    @apply w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 shadow-sm transition
+    @apply w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-zinc-900 shadow-sm transition
       placeholder:text-zinc-400 focus:border-wine-500 focus:ring-4 focus:ring-wine-500/15 focus:outline-none
       disabled:cursor-not-allowed disabled:opacity-60
       dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-wine-400;
