@@ -95,7 +95,8 @@ export function DataTable<T>({
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={cn(
-                'px-4 py-3.5 transition-colors',
+                // Long names wrap on cards instead of being cut off with an ellipsis.
+                'px-4 py-3.5 transition-colors [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal',
                 onRowClick && 'cursor-pointer active:bg-wine-50/60 dark:active:bg-white/[0.04]',
                 rowClassName?.(row),
               )}

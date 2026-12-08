@@ -48,6 +48,15 @@ jobs:
             convert "$icons/icon-512.png" -resize ${legacy}x${legacy} "$dir/ic_launcher_round.png"
             convert "$icons/icon-maskable-512.png" -resize ${adaptive}x${adaptive} "$dir/ic_launcher_foreground.png"
           done
+      - name: Light status-bar icons (the app is dark)
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/res/values/styles.xml'
+          s = open(p).read()
+          s = s.replace('<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowLightStatusBar">false</item>\n        <item name="android:windowLightNavigationBar">false</item>', 1)
+          open(p, 'w').write(s)
+          PY
       - run: npx cap sync android
       - name: Build debug APK
         working-directory: apps/mobile/android

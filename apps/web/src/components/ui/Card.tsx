@@ -76,15 +76,15 @@ export function StatCard({ label, value, icon, hint, change, accent = 'wine', lo
     <div className="surface group relative h-full overflow-hidden p-3.5 transition sm:p-5 duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-zinc-900/5">
       <div className="absolute -top-10 -right-10 size-32 rounded-full bg-gradient-to-br from-wine-500/0 to-wine-500/0 transition duration-500 group-hover:from-wine-500/5 group-hover:to-gold-400/10" />
       <div className="relative flex items-start justify-between gap-2 sm:gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-zinc-500 sm:text-sm dark:text-zinc-400">{label}</p>
+        <div className="min-w-0 flex-1">
+          <p className="pr-9 text-xs font-medium text-zinc-500 sm:pr-0 sm:text-sm dark:text-zinc-400">{label}</p>
           {loading ? (
             <Skeleton className="mt-2 h-8 w-32" />
           ) : (
             <p className="mt-1 truncate text-lg font-bold tracking-tight text-zinc-900 sm:mt-1.5 sm:text-2xl dark:text-white">{value}</p>
           )}
         </div>
-        <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-lg sm:size-11 sm:rounded-xl [&_svg]:size-4 sm:[&_svg]:size-5', ACCENTS[accent])}>
+        <div className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-white shadow-lg max-sm:absolute max-sm:top-0 max-sm:right-0 sm:size-11 sm:rounded-xl [&_svg]:size-4 sm:[&_svg]:size-5', ACCENTS[accent])}>
           {icon}
         </div>
       </div>

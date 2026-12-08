@@ -126,7 +126,7 @@ function SessionsCard() {
               const Icon = isMobileAgent(session.user_agent) ? Smartphone : Monitor
               return (
                 <li key={session.id} className="flex items-center gap-3 rounded-xl border border-zinc-100 p-3.5 dark:border-white/5">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span className="shrink-0 flex size-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                     <Icon className="size-5" />
                   </span>
                   <div className="min-w-0 flex-1">

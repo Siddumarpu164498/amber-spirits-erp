@@ -145,9 +145,9 @@ export function CatalogueTab() {
       render: (row) => (
         <div className="flex items-center gap-3">
           {row.image_url ? (
-            <img src={row.image_url} alt="" className="size-10 rounded-lg object-cover" />
+            <img src={row.image_url} alt="" className="shrink-0 size-10 rounded-lg object-cover" />
           ) : (
-            <span className="flex size-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
+            <span className="shrink-0 flex size-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
               <Package className="size-4" />
             </span>
           )}

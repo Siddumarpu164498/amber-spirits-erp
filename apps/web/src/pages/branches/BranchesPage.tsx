@@ -145,7 +145,7 @@ export function BranchesPage() {
           { label: 'Sales this month', value: formatCompactCurrency(totals.monthSales), icon: CalendarDays },
         ].map((stat) => (
           <div key={stat.label} className="surface flex items-center gap-3 p-4">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300">
+            <span className="shrink-0 flex size-10 items-center justify-center rounded-xl bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300">
               <stat.icon className="size-5" />
             </span>
             <div>

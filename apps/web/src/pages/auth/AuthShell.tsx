@@ -48,7 +48,7 @@ export function AuthShell({
             <ul className="mt-8 space-y-3">
               {highlights.map((item) => (
                 <li key={item} className="flex items-center gap-3 text-sm text-white/95">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                  <span className="shrink-0 flex size-6 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
                     <Check className="size-3.5 text-gold-300" />
                   </span>
                   {item}
