@@ -1,4 +1,5 @@
 import {
+  Warehouse,
   BadgeIndianRupee,
   Bell,
   Boxes,
@@ -68,6 +69,7 @@ export const NAVIGATION: NavGroup[] = [
       { key: 'products', label: 'Product Management', path: '/products', icon: Wine, permission: 'products.view', ready: true },
       { key: 'categories', label: 'Categories', path: '/categories', icon: Tags, permission: 'categories.view', ready: true },
       { key: 'inventory', label: 'Stock Management', path: '/inventory', icon: Boxes, permission: 'inventory.view', ready: true },
+      { key: 'stocks', label: 'Packaging & Raw Stocks', path: '/stocks', icon: Warehouse, permission: 'stocks.view', ready: true },
       { key: 'purchases', label: 'Purchases', path: '/purchases', icon: PackagePlus, permission: 'purchases.view', ready: true },
       { key: 'suppliers', label: 'Suppliers', path: '/suppliers', icon: Truck, permission: 'suppliers.view', ready: true },
     ],

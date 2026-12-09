@@ -1,0 +1,104 @@
+import { Bot, Boxes, FlaskConical, Layers, Package, ReceiptText } from 'lucide-react'
+import { useState } from 'react'
+import { MiniStat } from '@/components/data/Stats'
+import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/Card'
+import { ErrorState } from '@/components/ui/Feedback'
+import { Tabs, type TabItem } from '@/components/ui/Misc'
+import { useAuth } from '@/context/AuthContext'
+import { useToast } from '@/context/ToastContext'
+import { useAsync } from '@/hooks/useAsync'
+import { errorMessage } from '@/lib/api'
+import { formatCompactCurrency, formatNumber } from '@/lib/format'
+import { stocksService } from '@/services/stocks.service'
+import { MastersTab } from './MastersTab'
+import { PackagingTab } from './PackagingTab'
+import { PurchaseOrdersTab } from './PurchaseOrdersTab'
+import { RawTab } from './RawTab'
+
+type TabId = 'packaging' | 'raw' | 'po' | 'masters'
+
+export function StocksPage() {
+  const { can } = useAuth()
+  const toast = useToast()
+  const [tab, setTab] = useState<TabId>('packaging')
+  const [poKey, setPoKey] = useState(0)
+  const [agentRunning, setAgentRunning] = useState(false)
+  const meta = useAsync(() => stocksService.meta(), [])
+  const summary = useAsync(() => stocksService.summary(), [])
+
+  const tabs: TabItem[] = [
+    { id: 'packaging', label: 'Packaging', icon: <Package /> },
+    { id: 'raw', label: 'Raw materials', icon: <FlaskConical /> },
+    { id: 'po', label: 'Purchase orders', icon: <ReceiptText /> },
+    { id: 'masters', label: 'Units · brands · suppliers', icon: <Layers /> },
+  ]
+
+  const runAgent = async () => {
+    setAgentRunning(true)
+    try {
+      const result = await stocksService.runAgent()
+      const n = result.created_pos.length
+      if (n > 0) {
+        toast.success(`Auto-PO agent created ${n} purchase order${n === 1 ? '' : 's'}`, result.created_pos.map((p) => p.po_number).join(', '))
+        setTab('po')
+      } else {
+        toast.success(
+          'No new purchase orders needed',
+          result.skipped_already_ordered > 0 ? `${result.skipped_already_ordered} low-stock lines already have an open PO.` : 'All packaging is above its reorder level.',
+        )
+      }
+      setPoKey((k) => k + 1)
+      await summary.reload()
+    } catch (err) {
+      toast.error('Auto-PO agent failed', errorMessage(err))
+    } finally {
+      setAgentRunning(false)
+    }
+  }
+
+  const reloadMeta = () => {
+    void meta.reload()
+    void summary.reload()
+  }
+
+  const s = summary.data
+  return (
+    <>
+      <PageHeader
+        title="Stocks"
+        description="Packaging (PET & glass), raw components, purchase orders and production — with automatic deduction and low-stock ordering."
+        actions={
+          can('stocks.create') ? (
+            <Button variant="outline" icon={<Bot className="size-4" />} loading={agentRunning} onClick={runAgent}>
+              Run auto-PO agent
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MiniStat label="Packaging lines" value={formatNumber(s?.packaging_lines)} icon={<Boxes />} loading={summary.loading && !s} />
+        <MiniStat label="Packaging low" value={formatNumber(s?.packaging_low)} icon={<Package />} tone={s && s.packaging_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint="Below reorder level" />
+        <MiniStat label="Raw low" value={formatNumber(s?.raw_low)} icon={<FlaskConical />} tone={s && s.raw_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint={`of ${formatNumber(s?.raw_components)} components`} />
+        <MiniStat label="Open POs" value={formatNumber(s?.open_pos)} icon={<ReceiptText />} loading={summary.loading && !s} hint={formatCompactCurrency(s?.open_po_value)} />
+      </div>
+
+      <div className="mb-5">
+        <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
+      </div>
+
+      {meta.error && !meta.data ? (
+        <ErrorState message={errorMessage(meta.error)} onRetry={meta.reload} />
+      ) : !meta.data ? null : tab === 'packaging' ? (
+        <PackagingTab meta={meta.data} onChanged={() => void summary.reload()} />
+      ) : tab === 'raw' ? (
+        <RawTab meta={meta.data} onChanged={() => void summary.reload()} />
+      ) : tab === 'po' ? (
+        <PurchaseOrdersTab meta={meta.data} refreshKey={poKey} onChanged={() => void summary.reload()} />
+      ) : (
+        <MastersTab meta={meta.data} onChanged={reloadMeta} />
+      )}
+    </>
+  )
+}
