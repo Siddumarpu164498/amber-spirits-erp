@@ -9,7 +9,7 @@ import { ALL_BRANCHES, useBranch } from '@/context/BranchContext'
 import { useToast } from '@/context/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { ApiError, errorMessage } from '@/lib/api'
-import { cn, formatCurrency, formatNumber } from '@/lib/format'
+import { cn, formatCurrency, formatNumber, todayIso } from '@/lib/format'
 import { customerService } from '@/services/customer.service'
 import { paymentMethods, salesService } from '@/services/sales.service'
 import type { Customer } from '@/types/customers'
@@ -55,7 +55,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
   const [cheque, setCheque] = useState<ChequeInput>({
     cheque_number: '',
     bank_name: '',
-    cheque_date: new Date().toISOString().slice(0, 10),
+    cheque_date: todayIso(),
     party_name: '',
     account_last4: '',
     ifsc_code: '',
@@ -261,7 +261,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
     setCheque({
       cheque_number: '',
       bank_name: '',
-      cheque_date: new Date().toISOString().slice(0, 10),
+      cheque_date: todayIso(),
       party_name: '',
       account_last4: '',
       ifsc_code: '',

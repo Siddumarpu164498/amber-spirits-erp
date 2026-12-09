@@ -1,4 +1,4 @@
-import { round2 } from '../../lib/paging.js';
+import { round2 } from '../../lib/money.js';
 
 export interface PricedProduct {
   id: string;

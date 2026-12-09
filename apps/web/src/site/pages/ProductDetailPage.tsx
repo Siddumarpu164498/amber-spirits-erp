@@ -118,6 +118,12 @@ export function ProductDetailPage() {
             <p className="mt-1 text-sm text-zinc-500">{product.category_name}</p>
           )}
 
+          {product.in_stock != null && (
+            <p className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${product.in_stock ? 'bg-emerald-50 text-emerald-800' : 'bg-zinc-100 text-zinc-600'}`}>
+              <span aria-hidden className={`size-2 rounded-full ${product.in_stock ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+              {product.in_stock ? 'In stock' : 'Out of stock'}
+            </p>
+          )}
           {showPrice && (
             <p className="mt-6 text-2xl font-semibold text-wine-900">{formatCurrency(product.price)}</p>
           )}

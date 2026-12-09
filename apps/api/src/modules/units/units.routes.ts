@@ -1,3 +1,4 @@
+import { businessToday } from '../../lib/dates.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
@@ -49,7 +50,7 @@ router.get('/sheet', requirePermission('units.view'), async (req, res) => {
   const branchId = filters.branch_id ?? branches[0]?.id;
   if (!branchId) throw badRequest('No units branches configured');
 
-  const reportDate = filters.report_date ?? new Date().toISOString().slice(0, 10);
+  const reportDate = filters.report_date ?? businessToday();
   const branch = branches.find((b) => b.id === branchId) ?? await queryOne(
     `select id, name, code from units_branches where id = $1`,
     [branchId],

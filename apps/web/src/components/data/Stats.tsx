@@ -4,12 +4,12 @@ import { cn } from '@/lib/format'
 
 const TILE_TONES = {
   wine: 'bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300',
-  gold: 'bg-gold-100 text-gold-600 dark:bg-gold-500/10 dark:text-gold-300',
+  gold: 'bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300',
   emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300',
-  sky: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300',
+  sky: 'bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300',
   amber: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
   red: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300',
-  violet: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300',
+  violet: 'bg-wine-50 text-wine-700 dark:bg-wine-500/10 dark:text-wine-300',
 }
 
 export type TileTone = keyof typeof TILE_TONES

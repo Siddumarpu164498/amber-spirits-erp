@@ -149,6 +149,8 @@ export interface ProductSummary {
   is_featured: boolean
   category_id: string | null
   category_name: string | null
+  /** Stock in at least one published branch; null when public availability is switched off. */
+  in_stock: boolean | null
 }
 
 export interface ProductAvailability {

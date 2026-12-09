@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Logo } from '@/components/layout/Logo'
+import { AccentPicker } from '@/components/ui/AccentPicker'
 import { cn } from '@/lib/format'
 
 const AUTH_HERO_SRC = '/branding/auth-hero.jpg?v=2'
@@ -59,6 +60,8 @@ export function AuthShell({
         </div>
         <p className="text-xs text-white/55 drop-shadow-sm">Secure sign-in · Sessions are encrypted and monitored</p>
       </aside>
+
+      <AccentPicker onDark className="absolute top-4 right-4 z-20 rounded-full bg-black/40 px-3 py-1.5 backdrop-blur-md" />
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-10 sm:px-10">
         <div className="auth-panel w-full max-w-[440px] animate-slide-up rounded-3xl border border-white/15 bg-black/40 p-6 shadow-2xl shadow-black/50 backdrop-blur-md sm:p-8">

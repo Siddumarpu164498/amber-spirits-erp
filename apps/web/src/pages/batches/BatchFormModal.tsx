@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { ApiError, errorMessage } from '@/lib/api'
-import { cn, formatNumber } from '@/lib/format'
+import { cn, formatNumber, todayIso } from '@/lib/format'
 import { batchesService } from '@/services/batches.service'
 import type { BatchInput, BatchMeta, BatchShift, BottlingBatch } from '@/types/batches'
 import { BATCH_SHIFTS } from '@/types/batches'
@@ -84,7 +84,7 @@ export function BatchFormModal({ open, batch, meta, defaultUnitId, onClose, onSa
     return { ...result, litres, achievement: planned > 0 ? Math.round((toInt(form.cases_produced) / planned) * 1000) / 10 : null }
   }, [form.cases_produced, form.bottles_per_case, form.loose_bottles, form.rejected_bottles, form.planned_cases, size])
 
-  const today = meta?.today ?? new Date().toISOString().slice(0, 10)
+  const today = meta?.today ?? todayIso()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -297,7 +297,7 @@ function blank(meta: BatchMeta | null, defaultUnitId?: string): FormState {
     unit_id: defaultUnitId || meta?.units[0]?.id || '',
     brand_id: '',
     size_code: size?.code ?? '',
-    bottling_date: meta?.today ?? new Date().toISOString().slice(0, 10),
+    bottling_date: meta?.today ?? todayIso(),
     line_name: '',
     shift: '',
     blend_reference: '',

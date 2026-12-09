@@ -8,7 +8,7 @@ export interface PortalTheme {
   tagline: string
   /** Shown on the public sign-in portal list. */
   showOnSignIn: boolean
-  /** Tailwind gradient classes for the portal's hero panel and icon chip. */
+  /** Hero + icon-chip classes. Every portal uses the themed brand scale so all sign-in screens match the chosen accent. */
   gradient: string
   chip: string
   highlights: string[]
@@ -25,8 +25,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Crown,
     tagline: 'Company-wide command centre',
     showOnSignIn: true,
-    gradient: 'from-wine-950 via-wine-900 to-[#1a1a1a]',
-    chip: 'from-gold-300 to-gold-600 text-wine-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Consolidated view of every branch', 'Users, roles and permissions', 'Full financial oversight'],
   },
   {
@@ -36,8 +36,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: ShieldCheck,
     tagline: 'Company administration',
     showOnSignIn: true,
-    gradient: 'from-zinc-950 via-wine-950 to-zinc-900',
-    chip: 'from-wine-400 to-wine-700 text-zinc-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Manage branches and staff', 'Configure company settings', 'Audit activity across branches'],
   },
   {
@@ -47,8 +47,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Package,
     tagline: 'Inventory and procurement',
     showOnSignIn: true,
-    gradient: 'from-[#0b1220] via-sky-950 to-[#0d1d33]',
-    chip: 'from-sky-300 to-sky-600 text-sky-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Live stock across branches', 'Purchase orders and suppliers', 'Low-stock alerts'],
   },
   {
@@ -58,8 +58,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Calculator,
     tagline: 'Finance, payments and reconciliation',
     showOnSignIn: true,
-    gradient: 'from-[#0b1a17] via-emerald-950 to-[#0f2a22]',
-    chip: 'from-emerald-300 to-emerald-600 text-emerald-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Payments, cheques and receipts', 'Expense approvals', 'Profit & loss reporting'],
   },
   {
@@ -69,8 +69,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: UserRound,
     tagline: 'Fast, accurate counter sales',
     showOnSignIn: true,
-    gradient: 'from-[#1a1206] via-amber-950 to-[#2a1a08]',
-    chip: 'from-amber-300 to-orange-500 text-amber-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Quick billing', 'Customer lookup', 'Daily sales summary'],
   },
   // Kept for direct login URLs / existing accounts — not listed on /login
@@ -81,8 +81,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Store,
     tagline: 'Run your branch with confidence',
     showOnSignIn: false,
-    gradient: 'from-[#1d0b14] via-wine-900 to-wine-800',
-    chip: 'from-rose-400 to-wine-600 text-white',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Branch sales and stock at a glance', 'Team attendance and performance', 'Expenses and purchases'],
   },
   {
@@ -92,8 +92,8 @@ export const PORTAL_THEMES: PortalTheme[] = [
     icon: Truck,
     tagline: 'Deliveries and trip updates',
     showOnSignIn: false,
-    gradient: 'from-[#101014] via-violet-950 to-[#1a1030]',
-    chip: 'from-violet-300 to-violet-600 text-violet-950',
+    gradient: 'from-wine-950 via-wine-900 to-[#161616]',
+    chip: 'from-wine-300 to-wine-600 text-wine-950',
     highlights: ['Assigned vehicle', 'Trip status updates', 'Attendance'],
   },
 ]

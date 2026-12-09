@@ -35,7 +35,14 @@ export function ProductCard({ product }: { product: ProductSummary }) {
         {showPrice && (
           <p className="mt-auto pt-2 text-sm font-semibold text-wine-900">{formatCurrency(product.price)}</p>
         )}
-        <p className="pt-1 text-xs font-medium text-gold-600">Available in store</p>
+        {product.in_stock != null && (
+          <p
+            className={`flex items-center gap-1.5 pt-1 text-xs font-medium ${product.in_stock ? 'text-emerald-700' : 'text-zinc-500'}`}
+          >
+            <span aria-hidden className={`size-1.5 rounded-full ${product.in_stock ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+            {product.in_stock ? 'In stock' : 'Out of stock'}
+          </p>
+        )}
       </div>
     </Link>
   )

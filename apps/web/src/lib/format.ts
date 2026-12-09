@@ -92,3 +92,6 @@ export function describeDevice(userAgent: string | null) {
 }
 
 export const isMobileAgent = (userAgent: string | null) => !!userAgent && /Mobile|Android|iPhone/.test(userAgent)
+
+/** Today's calendar date (YYYY-MM-DD) in the device's own timezone — never the UTC date, which is yesterday before 05:30 IST. */
+export const todayIso = () => new Date().toLocaleDateString('en-CA')

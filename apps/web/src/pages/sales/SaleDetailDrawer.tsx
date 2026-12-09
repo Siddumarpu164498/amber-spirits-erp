@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { ApiError, errorMessage } from '@/lib/api'
-import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime, todayIso } from '@/lib/format'
 import { humanize, toneFor } from '@/components/data/Stats'
 import { salesService } from '@/services/sales.service'
 import type { RefundMethod, SaleDetail, SaleItem } from '@/types/sales'
@@ -282,7 +282,7 @@ function RecordPaymentModal({
   const [amount, setAmount] = useState(String(sale.balance_due))
   const [method, setMethod] = useState<'cash' | 'card' | 'upi' | 'bank_transfer' | 'other'>('cash')
   const [reference, setReference] = useState('')
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10))
+  const [paymentDate, setPaymentDate] = useState(todayIso())
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -292,7 +292,7 @@ function RecordPaymentModal({
       setAmount(String(sale.balance_due))
       setMethod('cash')
       setReference('')
-      setPaymentDate(new Date().toISOString().slice(0, 10))
+      setPaymentDate(todayIso())
       setNotes('')
       setErrors({})
     }

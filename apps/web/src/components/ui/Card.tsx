@@ -66,8 +66,8 @@ const ACCENTS = {
   wine: 'from-wine-500 to-wine-700 shadow-wine-600/30',
   gold: 'from-gold-400 to-gold-600 shadow-gold-500/30',
   emerald: 'from-emerald-400 to-emerald-600 shadow-emerald-500/30',
-  sky: 'from-sky-400 to-sky-600 shadow-sky-500/30',
-  violet: 'from-violet-400 to-violet-600 shadow-violet-500/30',
+  sky: 'from-wine-400 to-wine-600 shadow-wine-500/30',
+  violet: 'from-wine-400 to-wine-600 shadow-wine-500/30',
   amber: 'from-amber-400 to-orange-500 shadow-amber-500/30',
 }
 

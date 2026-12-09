@@ -45,4 +45,4 @@ export function sendPage(res: Response, result: Awaited<ReturnType<typeof pagedQ
 export const branchClause = (column: string, index = 1) =>
   `($${index}::uuid[] is null or ${column} = any($${index}))`;
 
-export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+export { round2 } from './money.js';;

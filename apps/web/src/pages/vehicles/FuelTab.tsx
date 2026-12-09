@@ -16,7 +16,7 @@ import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam, useListQuery } from '@/hooks/useListQuery'
 import { ApiError, errorMessage } from '@/lib/api'
-import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDate, formatNumber, todayIso } from '@/lib/format'
 import { vehicleService } from '@/services/vehicle.service'
 import type { FuelInput, FuelLog } from '@/types/vehicles'
 
@@ -207,7 +207,7 @@ export function FuelTab() {
 function FuelFormModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const branch = useBranchParam()
   const vehicles = useAsync(() => vehicleService.options({ ...branch, pageSize: 100 }), [branch.branch_id], open)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
   const [form, setForm] = useState<FuelInput>({
     vehicle_id: '',
     fill_date: today,
