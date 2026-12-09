@@ -2,7 +2,7 @@ import { cn } from '@/lib/format'
 
 export const APP_NAME = import.meta.env.VITE_APP_NAME ?? 'Amber Spirits'
 export const APP_TAGLINE = 'Pvt. Ltd.'
-export const BRAND_LOGO_SRC = '/branding/amber-spirits-crest.png?v=4'
+export const BRAND_LOGO_SRC = '/branding/amber-spirits-crest.png?v=5'
 
 export function Logo({ collapsed, light, className }: { collapsed?: boolean; light?: boolean; className?: string }) {
   return (
