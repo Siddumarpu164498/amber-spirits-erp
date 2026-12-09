@@ -35,7 +35,7 @@ const exportColumns: ExportColumn<PackagingLine>[] = [
   { key: 'cases', header: 'In cases', value: cases, align: 'right' },
 ]
 
-export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged: () => void }) {
+export function PackagingTab({ meta, lowOnly, onLowOnly, onChanged }: { meta: StocksMeta; lowOnly: boolean; onLowOnly: (value: boolean) => void; onChanged: () => void }) {
   const { can } = useAuth()
   const toast = useToast()
   const [unitId, setUnitId] = useState('')
@@ -48,6 +48,7 @@ export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged:
   const [editing, setEditing] = useState<PackagingLine | null>(null)
   const [adding, setAdding] = useState(false)
   const [producing, setProducing] = useState(false)
+  const rows = useMemo(() => (lowOnly ? (list.data ?? []).filter((r) => r.is_low) : list.data), [list.data, lowOnly])
   const canCreate = can('stocks.create')
   const canUpdate = can('stocks.update')
   const canDelete = can('stocks.delete')
@@ -94,6 +95,7 @@ export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged:
         render: (r) => (
           <span className={r.closing_balance < 0 ? 'font-semibold text-red-600' : 'font-semibold text-zinc-900 dark:text-white'}>
             {formatNumber(r.closing_balance)}
+            {r.is_low && <Badge tone="danger" className="ml-2">Low</Badge>}
           </span>
         ),
       },
@@ -140,8 +142,8 @@ export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged:
             <ExportMenu
               meta={{ title: 'Packaging stock sheet', subtitle: 'Amber Spirits Pvt Ltd', filename: `packaging-stock-${container || 'all'}` }}
               columns={exportColumns}
-              load={async () => list.data ?? []}
-              disabled={!list.data?.length}
+              load={async () => rows ?? []}
+              disabled={!rows?.length}
             />
           </>
         }
@@ -157,6 +159,10 @@ export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged:
           <option value="PET">PET</option>
           <option value="GLASS">Glass</option>
         </Select>
+        <label className="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <input type="checkbox" checked={lowOnly} onChange={(e) => onLowOnly(e.target.checked)} className="size-4 accent-wine-500" />
+          Low stock only
+        </label>
         <Select aria-label="Brand" value={brandId} onChange={(e) => setBrandId(e.target.value)} wrapperClassName="w-full sm:w-48">
           <option value="">All brands</option>
           {meta.brands.map((b) => (
@@ -167,12 +173,12 @@ export function PackagingTab({ meta, onChanged }: { meta: StocksMeta; onChanged:
 
       <DataTable
         columns={columns}
-        rows={list.data}
+        rows={rows}
         rowKey={(r) => r.id}
         loading={list.loading && !list.data}
         error={list.error}
         onRetry={list.reload}
-        empty={{ title: 'No packaging stock lines', description: 'Add a line or change the filters.' }}
+        empty={{ title: lowOnly ? 'Nothing is low on stock' : 'No packaging stock lines', description: lowOnly ? 'Every packaging line is above its reorder level.' : 'Add a line or change the filters.' }}
         rowClassName={(r) => (r.closing_balance < 0 ? 'bg-red-50/60 dark:bg-red-950/20' : undefined)}
       />
 

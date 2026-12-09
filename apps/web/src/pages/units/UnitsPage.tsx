@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
-import { cn, formatDate, formatNumber } from '@/lib/format'
+import { cn, formatDate, formatNumber, todayIso } from '@/lib/format'
 import { unitsService } from '@/services/units.service'
 import type { UnitsBrand, UnitsEntry, UnitsSize, UnitsSizeCode } from '@/types/units'
 
@@ -24,10 +24,6 @@ function totalsOf(cell: Cell) {
   const total = cell.ob_cases + cell.day_production
   const closing = total - cell.day_dispatches
   return { total, closing }
-}
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
 }
 
 export function UnitsPage() {
@@ -411,11 +407,11 @@ export function UnitsPage() {
         <Skeleton className="h-[520px] w-full rounded-2xl" />
       ) : (
         <Card className="overflow-hidden p-0">
-          <div className="border-b border-rose-200 bg-rose-100 px-4 py-3 text-center dark:border-rose-500/20 dark:bg-rose-500/15">
-            <p className="text-sm font-semibold text-rose-900 dark:text-rose-100">
+          <div className="border-b border-zinc-200 bg-wine-50 px-4 py-3 text-center dark:border-white/10 dark:bg-wine-500/10">
+            <p className="text-sm font-semibold text-wine-900 dark:text-wine-100">
               Amber Spirits Private Ltd
             </p>
-            <p className="text-xs text-rose-800/80 dark:text-rose-200/80">
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
               Production as on {formatDate(reportDate)}
               {selectedBranch ? ` · ${selectedBranch.name} Unit` : ''}
             </p>
@@ -424,14 +420,14 @@ export function UnitsPage() {
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-sm">
               <thead>
-                <tr className="bg-rose-200 text-rose-950 dark:bg-rose-500/25 dark:text-rose-50">
-                  <th className="border border-rose-300 px-3 py-2 text-left font-semibold dark:border-rose-500/30">Brand</th>
-                  <th className="border border-rose-300 px-3 py-2 text-center font-semibold dark:border-rose-500/30">Size</th>
-                  <th className="border border-rose-300 px-3 py-2 text-right font-semibold dark:border-rose-500/30">OB. Cases</th>
-                  <th className="border border-rose-300 px-3 py-2 text-right font-semibold dark:border-rose-500/30">Day Production</th>
-                  <th className="border border-rose-300 px-3 py-2 text-right font-semibold dark:border-rose-500/30">Total</th>
-                  <th className="border border-rose-300 px-3 py-2 text-right font-semibold dark:border-rose-500/30">Day Dispatches</th>
-                  <th className="border border-rose-300 px-3 py-2 text-right font-semibold dark:border-rose-500/30">Closing Cases</th>
+                <tr className="bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100">
+                  <th className="border border-zinc-200 px-3 py-2 text-left font-semibold dark:border-white/10">Brand</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-center font-semibold dark:border-white/10">Size</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-right font-semibold dark:border-white/10">OB. Cases</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-right font-semibold dark:border-white/10">Day Production</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-right font-semibold dark:border-white/10">Total</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-right font-semibold dark:border-white/10">Day Dispatches</th>
+                  <th className="border border-zinc-200 px-3 py-2 text-right font-semibold dark:border-white/10">Closing Cases</th>
                 </tr>
               </thead>
               <tbody>
@@ -446,7 +442,7 @@ export function UnitsPage() {
                     total={brandTotal(brand.id)}
                   />
                 ))}
-                <tr className="bg-rose-100 font-bold dark:bg-rose-500/20">
+                <tr className="bg-wine-100 font-bold text-wine-950 dark:bg-wine-500/20 dark:text-wine-100">
                   <td colSpan={2} className="border border-zinc-200 px-3 py-2 dark:border-white/10">
                     <span className="inline-flex items-center gap-2">
                       <Factory className="size-4" />
@@ -525,8 +521,8 @@ function BrandBlock({
           </tr>
         )
       })}
-      <tr className="bg-emerald-100 font-semibold text-emerald-950 dark:bg-emerald-500/15 dark:text-emerald-100">
-        <td colSpan={2} className="border border-emerald-200 px-3 py-2 dark:border-emerald-500/20">
+      <tr className="bg-wine-50 font-semibold text-wine-900 dark:bg-wine-500/10 dark:text-wine-200">
+        <td colSpan={2} className="border border-zinc-200 px-3 py-2 dark:border-white/10">
           {brand.short_code} Total
         </td>
         <SummaryCells cell={total} />
@@ -550,7 +546,7 @@ function EditableCell({
     <td
       className={cn(
         'border border-zinc-200 p-0 dark:border-white/10',
-        highlight && 'bg-rose-50 dark:bg-rose-500/10',
+        highlight && 'bg-wine-50 dark:bg-wine-500/10',
       )}
     >
       <input
@@ -562,7 +558,7 @@ function EditableCell({
         onChange={(e) => onChange(e.target.value)}
         className={cn(
           'w-full min-w-[5.5rem] bg-transparent px-3 py-1.5 text-right tabular-nums outline-none focus:bg-wine-50 disabled:cursor-default dark:focus:bg-wine-500/10',
-          highlight && 'font-medium text-rose-800 dark:text-rose-200',
+          highlight && 'font-medium text-wine-800 dark:text-wine-200',
         )}
       />
     </td>
@@ -577,7 +573,7 @@ function SummaryCells({ cell, emphasize }: { cell: Cell; emphasize?: boolean }) 
       <td
         className={cn(
           'border border-zinc-200 px-3 py-2 text-right tabular-nums dark:border-white/10',
-          emphasize && 'bg-rose-200/70 dark:bg-rose-500/25',
+          emphasize && 'bg-wine-200/60 dark:bg-wine-500/25',
         )}
       >
         {formatNumber(cell.day_production)}

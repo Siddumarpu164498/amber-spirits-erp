@@ -7,6 +7,10 @@ import { round2 } from '../../lib/paging.js';
 import { nullableText, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import {
+  COMPONENT_TYPES, CONTAINERS, PO_STATUSES, SIZE_CODES, SIZES, closingBalance, consumption, financialYear,
+  isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
+} from './stocks.calc.js';
 
 /**
  * Stocks: packaging stock ledger (PET / Glass), raw components, stock suppliers, purchase orders,
@@ -14,37 +18,12 @@ import { logActivity } from '../../services/activity.service.js';
  */
 const router = Router();
 
-const SIZES = {
-  L: { ml: 1000, perCase: 12 },
-  Q: { ml: 750, perCase: 12 },
-  P: { ml: 375, perCase: 24 },
-  N: { ml: 180, perCase: 48 },
-  D: { ml: 90, perCase: 96 },
-} as const;
-type SizeCode = keyof typeof SIZES;
-const SIZE_CODES = Object.keys(SIZES) as [SizeCode, ...SizeCode[]];
-const CONTAINERS = ['PET', 'GLASS'] as const;
-const COMPONENT_TYPES = ['Flavour', 'ENA', 'Spirit', 'Additive', 'Consumable'] as const;
-const PO_STATUSES = ['Draft', 'Issued', 'Received', 'Cancelled'] as const;
-
-/** Cartons are counted in cases, every other packaging material in bottles. */
-const isCaseMaterial = (material: string) => /^cc box/i.test(material.trim());
-const perCaseFor = (material: string, size: SizeCode) => (isCaseMaterial(material) ? 1 : SIZES[size].perCase);
-
 const id = uuidParam;
 const qty = z.coerce.number().finite().min(0, 'Cannot be negative').max(1_000_000_000);
 const optionalId = z.preprocess((v) => (v === '' || v === 'all' ? undefined : v), z.guid('Invalid identifier').optional());
 const nullableId = z.preprocess((v) => (v === '' || v === undefined ? null : v), z.guid('Invalid identifier').nullable());
 const text = (label: string, max = 200) => z.string().trim().min(1, `${label} is required`).max(max);
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
-
-/** Indian financial year label for a YYYY-MM-DD date, e.g. 2026-08-01 → `2026-27`. */
-function financialYear(date: string) {
-  const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7));
-  const start = month >= 4 ? year : year - 1;
-  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
-}
 
 async function nextPoNumber(client: PoolClient, date: string) {
   const fy = financialYear(date);
@@ -57,9 +36,6 @@ async function nextPoNumber(client: PoolClient, date: string) {
   );
   return `ASPL/PO/${fy}/${String(row?.last_value ?? 1).padStart(3, '0')}`;
 }
-
-const closing = (r: { opening_balance: number; receipts: number; utilised: number; wastage: number }) =>
-  r.opening_balance + r.receipts - r.utilised - r.wastage;
 
 function uniqueViolation(error: unknown, message: string): never {
   if ((error as { code?: string })?.code === '23505') throw conflict(message);
@@ -207,12 +183,12 @@ router.get('/packaging', requirePermission('stocks.view'), async (req, res) => {
   if (filters.unit_id) { params.push(filters.unit_id); where.push(`ps.unit_id = $${params.length}`); }
   if (filters.brand_id) { params.push(filters.brand_id); where.push(`ps.brand_id = $${params.length}`); }
   if (filters.container_type) { params.push(filters.container_type); where.push(`ps.container_type = $${params.length}`); }
-  const rows = await query(
+  const rows = await query<{ material_type: string; closing_balance: number }>(
     `${PACKAGING_SELECT} ${where.length ? `where ${where.join(' and ')}` : ''}
      order by u.branch_code, b.name, ps.container_type, ps.size_ml desc, ps.material_type`,
     params,
   );
-  res.json({ data: rows });
+  res.json({ data: rows.map((r) => ({ ...r, is_low: isLowStock(r.material_type, r.closing_balance) })) });
 });
 
 const packagingSchema = z.object({
@@ -300,7 +276,8 @@ const RAW_SELECT = `
     from stk_raw_components rc left join stk_units u on u.id = rc.unit_id`;
 
 router.get('/raw-components', requirePermission('stocks.view'), async (_req, res) => {
-  res.json({ data: await query(`${RAW_SELECT} order by rc.component_type, rc.name`) });
+  const rows = await query<{ closing_balance: number; reorder_level: number }>(`${RAW_SELECT} order by rc.component_type, rc.name`);
+  res.json({ data: rows.map((r) => ({ ...r, is_low: r.closing_balance <= r.reorder_level })) });
 });
 
 const rawSchema = z.object({
@@ -354,7 +331,7 @@ router.patch('/raw-components/:id/entry', requirePermission('stocks.update'), as
       utilised: cur.utilised + body.add_utilised,
       wastage: cur.wastage + body.add_wastage,
     };
-    if (closing(next) < 0) throw conflict(`Not enough stock: only ${round2(closing(cur))} available.`);
+    if (closingBalance(next) < 0) throw conflict(`Not enough stock: only ${closingBalance(cur)} available.`);
     await query(
       `update stk_raw_components set receipts=$2, utilised=$3, wastage=$4, updated_at=now() where id=$1`,
       [rowId, next.receipts, next.utilised, next.wastage], client,
@@ -430,13 +407,6 @@ const poSchema = z.object({
   items: z.array(poItemSchema).min(1, 'Add at least one line item').max(200),
 });
 
-const totals = (items: { quantity: number; rate: number }[], gstRate: number) => {
-  const lines = items.map((i) => round2(i.quantity * i.rate));
-  const subtotal = round2(lines.reduce((a, b) => a + b, 0));
-  const gst = round2((subtotal * gstRate) / 100);
-  return { lines, subtotal, gst, net: round2(subtotal + gst) };
-};
-
 interface NewPo {
   supplierId: string;
   unitId: string;
@@ -457,7 +427,7 @@ interface NewPo {
 }
 
 async function insertPurchaseOrder(client: PoolClient, po: NewPo) {
-  const t = totals(po.items, po.gstRate);
+  const t = purchaseOrderTotals(po.items, po.gstRate);
   const poNumber = await nextPoNumber(client, po.poDate);
   const row = await queryOne<{ id: string }>(
     `insert into stk_purchase_orders (po_number, po_date, supplier_id, unit_id, subject, reference_no, transport, delivery_schedule,
@@ -576,8 +546,8 @@ router.post('/production', requirePermission('stocks.create'), async (req, res) 
     if (lines.length === 0) throw badRequest('No packaging stock lines exist for this unit, brand, container and size. Add them in Packaging first.');
     const short: string[] = [];
     for (const line of lines) {
-      const use = isCaseMaterial(line.material_type) ? body.cases_produced : bottles;
-      if (closing(line) - use < 0) short.push(`${line.material_type} (short by ${round2(use - closing(line))})`);
+      const use = consumption(line.material_type, body.size_code, body.cases_produced);
+      if (closingBalance(line) - use < 0) short.push(`${line.material_type} (short by ${round2(use - closingBalance(line))})`);
     }
     if (short.length) throw conflict(`Not enough packaging stock for ${body.cases_produced} cases: ${short.join(', ')}.`);
     await query(
@@ -586,7 +556,7 @@ router.post('/production', requirePermission('stocks.create'), async (req, res) 
       client,
     );
     for (const line of lines) {
-      const use = isCaseMaterial(line.material_type) ? body.cases_produced : bottles;
+      const use = consumption(line.material_type, body.size_code, body.cases_produced);
       await query(`update stk_packaging set utilised = utilised + $2, updated_at = now() where id = $1`, [line.id, use], client);
     }
     await logActivity(req, { userId: auth.user.id, action: 'stocks.production.recorded', details: { cases: body.cases_produced, bottles, lines: lines.length } }, client);
@@ -598,12 +568,6 @@ router.post('/production', requirePermission('stocks.create'), async (req, res) 
 // ---------------------------------------------------------------------------
 // Summary + auto-PO agent
 // ---------------------------------------------------------------------------
-const LOW_STOCK_BOTTLES = 25_000;
-const LOW_STOCK_CASES = 2_000;
-const ORDER_BOTTLES = 50_000;
-const ORDER_CASES = 3_000;
-const isLow = (material: string, balance: number) => balance < (isCaseMaterial(material) ? LOW_STOCK_CASES : LOW_STOCK_BOTTLES);
-
 router.get('/summary', requirePermission('stocks.view'), async (_req, res) => {
   const [packaging, raw, pos] = await Promise.all([
     query<{ material_type: string; closing_balance: number }>(`${PACKAGING_SELECT}`),
@@ -614,7 +578,7 @@ router.get('/summary', requirePermission('stocks.view'), async (_req, res) => {
   res.json({
     data: {
       packaging_lines: packaging.length,
-      packaging_low: packaging.filter((p) => isLow(p.material_type, p.closing_balance)).length,
+      packaging_low: packaging.filter((p) => isLowStock(p.material_type, p.closing_balance)).length,
       raw_components: raw.length,
       raw_low: raw.filter((r) => r.closing_balance <= r.reorder_level).length,
       open_pos: open.length,
@@ -622,20 +586,6 @@ router.get('/summary', requirePermission('stocks.view'), async (_req, res) => {
     },
   });
 });
-
-/** Picks the preferred supplier and indicative rate for a packaging material (from the supplier master codes). */
-function planLine(row: { material_type: string; container_type: string; size_ml: number }, byCode: Map<string, { id: string; hsn_code: string | null; payment_terms: string }>, fallback: { id: string; hsn_code: string | null; payment_terms: string } | undefined) {
-  const m = row.material_type;
-  let sup: { id: string; hsn_code: string | null; payment_terms: string } | undefined;
-  let rate: number;
-  if (/label/i.test(m)) { sup = byCode.get('Silver Prints'); rate = row.size_ml >= 750 ? 0.57 : 0.2; }
-  else if (/^caps?$/i.test(m)) { sup = byCode.get('Alutop'); rate = 0.95; }
-  else if (isCaseMaterial(m)) { sup = byCode.get('Eswar PrintnPack'); rate = 18.5; }
-  else if (/monocarton/i.test(m)) { sup = byCode.get('Eswar PrintnPack'); rate = 14; }
-  else if (row.container_type === 'GLASS') { sup = byCode.get('HSIL') ?? byCode.get('SV Enterprises'); rate = 9.5; }
-  else { sup = byCode.get('Garden Poly') ?? byCode.get('HB POLY'); rate = 3.2; }
-  return { supplier: sup ?? fallback, rate };
-}
 
 /**
  * Creates one purchase order per unit + supplier for every packaging line below its reorder threshold.
@@ -659,19 +609,33 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
       )).map((r) => r.packaging_id),
     );
 
+    // Prefer the rate last ordered for the same packaging line; the built-in rates are only a fallback.
+    const lastRates = new Map(
+      (await query<{ packaging_id: string; rate: number }>(
+        `select distinct on (i.packaging_id) i.packaging_id, i.rate
+           from stk_purchase_order_items i join stk_purchase_orders p on p.id = i.po_id
+          where i.packaging_id is not null and p.status <> 'Cancelled'
+          order by i.packaging_id, p.created_at desc`, [], client,
+      )).map((r) => [r.packaging_id, r.rate]),
+    );
+
     const buckets = new Map<string, { unitId: string; branch: string; supplierId: string; hsn: string | null; terms: string; items: NewPo['items'] }>();
     let skippedCovered = 0;
+    const indicative = new Set<string>();
     for (const row of lines) {
-      if (!isLow(row.material_type, row.closing_balance)) continue;
+      if (!isLowStock(row.material_type, row.closing_balance)) continue;
       if (covered.has(row.id)) { skippedCovered += 1; continue; }
-      const { supplier, rate } = planLine(row, byCode, suppliers[0]);
+      const planned = planLine(row, byCode, suppliers[0]);
+      const supplier = planned.supplier;
       if (!supplier) continue;
+      const rate = lastRates.get(row.id) ?? planned.rate;
+      if (!lastRates.has(row.id)) indicative.add(`${row.unit_id}::${supplier.id}`);
       const key = `${row.unit_id}::${supplier.id}`;
       const bucket = buckets.get(key) ?? { unitId: row.unit_id, branch: row.branch_code, supplierId: supplier.id, hsn: supplier.hsn_code, terms: supplier.payment_terms, items: [] };
       bucket.items.push({
         description: `${row.brand_name} - ${row.size_ml}ml (${row.container_type}) - ${row.material_type}`,
         hsn_code: supplier.hsn_code,
-        quantity: isCaseMaterial(row.material_type) ? ORDER_CASES : ORDER_BOTTLES,
+        quantity: reorderQuantity(row.material_type),
         rate,
         packaging_id: row.id,
       });
@@ -679,9 +643,10 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
     }
 
     const created: { po_number: string; branch: string; items: number; net_amount: number }[] = [];
-    for (const bucket of buckets.values()) {
+    for (const [key, bucket] of buckets) {
       const po = await insertPurchaseOrder(client, {
-        supplierId: bucket.supplierId, unitId: bucket.unitId, poDate: businessToday(), subject: 'Auto-Replenishment Supply of Material - Reg',
+        supplierId: bucket.supplierId, unitId: bucket.unitId, poDate: businessToday(),
+        subject: indicative.has(key) ? 'Auto-Replenishment Supply of Material - Reg (rates indicative: confirm before issuing)' : 'Auto-Replenishment Supply of Material - Reg',
         referenceNo: null, transport: 'By Road', deliverySchedule: 'Immediate', paymentTerms: bucket.terms, freight: 'Inclusive', gstTerms: 'Extra',
         deliveryAt: 'Door Delivery', gstRate: 18, status: 'Issued', autoGenerated: true, userId: auth.user.id, items: bucket.items,
       });

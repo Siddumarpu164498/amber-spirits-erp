@@ -17,7 +17,7 @@ import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam, useListQuery } from '@/hooks/useListQuery'
 import { ApiError, errorMessage } from '@/lib/api'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency, formatDate, todayIso } from '@/lib/format'
 import { vehicleService } from '@/services/vehicle.service'
 import type { CompleteMaintenanceInput, MaintenanceInput, MaintenanceRecord, MaintenanceStatus } from '@/types/vehicles'
 
@@ -219,7 +219,7 @@ export function MaintenanceTab() {
 function MaintenanceFormModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const branch = useBranchParam()
   const vehicles = useAsync(() => vehicleService.options({ ...branch, pageSize: 100 }), [branch.branch_id], open)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
   const [form, setForm] = useState<MaintenanceInput>({
     vehicle_id: '',
     service_date: today,
@@ -302,7 +302,7 @@ function MaintenanceFormModal({ open, onClose, onSaved }: { open: boolean; onClo
 }
 
 function CompleteModal({ record, onClose, onDone }: { record: MaintenanceRecord | null; onClose: () => void; onDone: () => void }) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayIso()
   const [form, setForm] = useState<CompleteMaintenanceInput>({
     service_date: today,
     cost: 0,

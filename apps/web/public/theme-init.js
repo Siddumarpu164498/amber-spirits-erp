@@ -4,5 +4,7 @@
     var t = localStorage.getItem('wsm-theme') || 'dark'; // brand default: dark, like amberspiritsindia.com
     var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) document.documentElement.classList.add('dark');
-  } catch {}
+    var a = localStorage.getItem('wsm-accent');
+    if (a && /^(amber|purple|emerald|blue|ruby)$/.test(a)) document.documentElement.setAttribute('data-accent', a);
+  } catch (e) {}
 })();

@@ -23,6 +23,7 @@ export function StocksPage() {
   const toast = useToast()
   const [tab, setTab] = useState<TabId>('packaging')
   const [poKey, setPoKey] = useState(0)
+  const [lowOnly, setLowOnly] = useState(false)
   const [agentRunning, setAgentRunning] = useState(false)
   const meta = useAsync(() => stocksService.meta(), [])
   const summary = useAsync(() => stocksService.summary(), [])
@@ -41,7 +42,7 @@ export function StocksPage() {
       const n = result.created_pos.length
       if (n > 0) {
         toast.success(`Auto-PO agent created ${n} purchase order${n === 1 ? '' : 's'}`, result.created_pos.map((p) => p.po_number).join(', '))
-        setTab('po')
+        showTab('po', false)
       } else {
         toast.success(
           'No new purchase orders needed',
@@ -55,6 +56,11 @@ export function StocksPage() {
     } finally {
       setAgentRunning(false)
     }
+  }
+
+  const showTab = (next: TabId, low: boolean) => {
+    setTab(next)
+    setLowOnly(low)
   }
 
   const reloadMeta = () => {
@@ -78,22 +84,22 @@ export function StocksPage() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MiniStat label="Packaging lines" value={formatNumber(s?.packaging_lines)} icon={<Boxes />} loading={summary.loading && !s} />
-        <MiniStat label="Packaging low" value={formatNumber(s?.packaging_low)} icon={<Package />} tone={s && s.packaging_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint="Below reorder level" />
-        <MiniStat label="Raw low" value={formatNumber(s?.raw_low)} icon={<FlaskConical />} tone={s && s.raw_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint={`of ${formatNumber(s?.raw_components)} components`} />
-        <MiniStat label="Open POs" value={formatNumber(s?.open_pos)} icon={<ReceiptText />} loading={summary.loading && !s} hint={formatCompactCurrency(s?.open_po_value)} />
+        <MiniStat label="Packaging lines" value={formatNumber(s?.packaging_lines)} icon={<Boxes />} loading={summary.loading && !s} onClick={() => showTab('packaging', false)} active={tab === 'packaging' && !lowOnly} />
+        <MiniStat label="Packaging low" value={formatNumber(s?.packaging_low)} icon={<Package />} tone={s && s.packaging_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint="Tap to see them" onClick={() => showTab('packaging', true)} active={tab === 'packaging' && lowOnly} />
+        <MiniStat label="Raw low" value={formatNumber(s?.raw_low)} icon={<FlaskConical />} tone={s && s.raw_low > 0 ? 'red' : 'wine'} loading={summary.loading && !s} hint={`of ${formatNumber(s?.raw_components)} components`} onClick={() => showTab('raw', true)} active={tab === 'raw' && lowOnly} />
+        <MiniStat label="Open POs" value={formatNumber(s?.open_pos)} icon={<ReceiptText />} loading={summary.loading && !s} hint={formatCompactCurrency(s?.open_po_value)} onClick={() => showTab('po', false)} active={tab === 'po'} />
       </div>
 
       <div className="mb-5">
-        <Tabs tabs={tabs} active={tab} onChange={(id) => setTab(id as TabId)} />
+        <Tabs tabs={tabs} active={tab} onChange={(id) => showTab(id as TabId, false)} />
       </div>
 
       {meta.error && !meta.data ? (
         <ErrorState message={errorMessage(meta.error)} onRetry={meta.reload} />
       ) : !meta.data ? null : tab === 'packaging' ? (
-        <PackagingTab meta={meta.data} onChanged={() => void summary.reload()} />
+        <PackagingTab meta={meta.data} lowOnly={lowOnly} onLowOnly={setLowOnly} onChanged={() => void summary.reload()} />
       ) : tab === 'raw' ? (
-        <RawTab meta={meta.data} onChanged={() => void summary.reload()} />
+        <RawTab meta={meta.data} lowOnly={lowOnly} onLowOnly={setLowOnly} onChanged={() => void summary.reload()} />
       ) : tab === 'po' ? (
         <PurchaseOrdersTab meta={meta.data} refreshKey={poKey} onChanged={() => void summary.reload()} />
       ) : (

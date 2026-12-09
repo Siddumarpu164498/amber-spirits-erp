@@ -70,6 +70,7 @@ export interface PackagingLine {
   wastage: number
   bottles_per_case: number
   closing_balance: number
+  is_low: boolean
 }
 
 export interface PackagingInput {
@@ -98,6 +99,7 @@ export interface RawComponent {
   wastage: number
   reorder_level: number
   closing_balance: number
+  is_low: boolean
 }
 
 export interface RawComponentInput {

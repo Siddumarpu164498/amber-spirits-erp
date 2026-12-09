@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth, useSession } from '@/context/AuthContext'
 import { useTheme, type ThemePreference } from '@/context/ThemeContext'
 import { useConfirm } from '@/context/ConfirmContext'
+import { AccentPicker } from '@/components/ui/AccentPicker'
 import { cn } from '@/lib/format'
 import { Avatar, Dropdown, MenuItem } from '../ui/Misc'
 
@@ -84,6 +85,8 @@ export function ProfileMenu() {
                 </button>
               ))}
             </div>
+            <p className="mt-3 mb-2 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Colour theme</p>
+            <AccentPicker />
           </div>
           <div className="border-t border-zinc-100 py-1.5 dark:border-white/5">
             <MenuItem icon={<LogOut />} danger onClick={() => { close(); void signOut() }}>

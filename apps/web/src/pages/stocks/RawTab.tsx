@@ -17,12 +17,13 @@ import { num } from './stocksShared'
 type EntryField = 'add_receipts' | 'add_utilised' | 'add_wastage'
 const ENTRY_LABEL: Record<EntryField, string> = { add_receipts: 'Receipt', add_utilised: 'Utilised', add_wastage: 'Wastage' }
 
-export function RawTab({ meta, onChanged }: { meta: StocksMeta; onChanged: () => void }) {
+export function RawTab({ meta, lowOnly, onLowOnly, onChanged }: { meta: StocksMeta; lowOnly: boolean; onLowOnly: (value: boolean) => void; onChanged: () => void }) {
   const { can } = useAuth()
   const toast = useToast()
   const list = useAsync(() => stocksService.raw(), [])
   const [editing, setEditing] = useState<RawComponent | 'new' | null>(null)
   const [entry, setEntry] = useState<{ row: RawComponent; field: EntryField } | null>(null)
+  const rows = useMemo(() => (lowOnly ? (list.data ?? []).filter((r) => r.is_low) : list.data), [list.data, lowOnly])
   const canCreate = can('stocks.create')
   const canUpdate = can('stocks.update')
   const canDelete = can('stocks.delete')
@@ -96,14 +97,16 @@ export function RawTab({ meta, onChanged }: { meta: StocksMeta; onChanged: () =>
 
   return (
     <div>
-      {canCreate && (
-        <div className="mb-4 flex justify-end">
-          <Button icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Add component</Button>
-        </div>
-      )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <label className="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">
+          <input type="checkbox" checked={lowOnly} onChange={(e) => onLowOnly(e.target.checked)} className="size-4 accent-wine-500" />
+          Low stock only
+        </label>
+        {canCreate && <Button icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Add component</Button>}
+      </div>
       <DataTable
         columns={columns}
-        rows={list.data}
+        rows={rows}
         rowKey={(r) => r.id}
         loading={list.loading && !list.data}
         error={list.error}

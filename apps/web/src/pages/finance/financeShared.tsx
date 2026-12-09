@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTheme } from '@/context/ThemeContext'
 import { EmptyState } from '@/components/ui/Feedback'
 import { escapeHtml, printHtml } from '@/lib/export'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, todayIso } from '@/lib/format'
 import type { ReceiptDetail } from '@/types/finance'
 
 export const PIE_COLORS = ['#d4af37', '#d4af37', '#0ea5e9', '#10b981', '#8b5cf6', '#f97316', '#64748b']
@@ -62,9 +62,7 @@ export function amountInWords(amount: number) {
   return `${text} Only`
 }
 
-export function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
+export { todayIso }
 
 export function printReceipt(receipt: ReceiptDetail) {
   const company = receipt.company

@@ -152,12 +152,26 @@ function priceColumn(compliance: Compliance) {
   return compliance.price_basis === 'mrp' ? 'coalesce(p.mrp, p.selling_price)' : 'p.selling_price';
 }
 
+/**
+ * Whether any published, active branch that shows availability holds the product.
+ * `null` when the owner has switched public availability off (then the site shows nothing).
+ */
+function availabilityColumn(compliance: Compliance) {
+  if (!compliance.show_branch_availability) return 'null::boolean';
+  return `exists (
+            select 1 from branch_inventory bi
+              join branches b on b.id = bi.branch_id and b.status = 'active'
+              join website_branches wb on wb.branch_id = b.id and wb.is_published and wb.show_availability
+             where bi.product_id = p.id and bi.quantity > 0)`;
+}
+
 function productColumns(compliance: Compliance) {
   return `p.id, p.name, p.brand, p.product_type, p.volume_ml, p.unit, p.country_of_origin, p.vintage_year, p.image_url,
           ${compliance.show_alcohol_percentage ? 'p.alcohol_percentage' : 'null::numeric as alcohol_percentage'},
           ${priceColumn(compliance)} as price,
           coalesce(nullif(wp.public_description, ''), p.description) as description,
-          wp.is_featured, p.category_id, c.name as category_name`;
+          wp.is_featured, p.category_id, c.name as category_name,
+          ${availabilityColumn(compliance)} as in_stock`;
 }
 
 router.get('/categories', async (req, res) => {

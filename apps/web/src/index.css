@@ -59,6 +59,108 @@
   }
 }
 
+
+/* ---------------------------------------------------------------------------
+ * Accent themes. The brand scale (--color-wine-*, --color-gold-*) is re-pointed at runtime by
+ * <html data-accent="...">; "amber" (Amber Spirits gold) is the default defined in @theme above.
+ * Keep in sync with src/config/themes.ts.
+ * ------------------------------------------------------------------------- */
+[data-accent="amber"] {
+  --color-wine-50: #fbf7eb;
+  --color-wine-100: #f5ebcb;
+  --color-wine-200: #ebd796;
+  --color-wine-300: #e1c35f;
+  --color-wine-400: #dab648;
+  --color-wine-500: #d4af37;
+  --color-wine-600: #b08f2a;
+  --color-wine-700: #86691e;
+  --color-wine-800: #644e17;
+  --color-wine-900: #46370f;
+  --color-wine-950: #261d07;
+  --color-gold-100: #f5ebcb;
+  --color-gold-200: #ebd796;
+  --color-gold-300: #e1c35f;
+  --color-gold-400: #dab648;
+  --color-gold-500: #d4af37;
+  --color-gold-600: #b08f2a;
+}
+[data-accent="purple"] {
+  --color-wine-50: #f5f3ff;
+  --color-wine-100: #ede9fe;
+  --color-wine-200: #ddd6fe;
+  --color-wine-300: #c4b5fd;
+  --color-wine-400: #a78bfa;
+  --color-wine-500: #8b5cf6;
+  --color-wine-600: #7c3aed;
+  --color-wine-700: #6d28d9;
+  --color-wine-800: #5b21b6;
+  --color-wine-900: #4c1d95;
+  --color-wine-950: #2e1065;
+  --color-gold-100: #ede9fe;
+  --color-gold-200: #ddd6fe;
+  --color-gold-300: #c4b5fd;
+  --color-gold-400: #a78bfa;
+  --color-gold-500: #8b5cf6;
+  --color-gold-600: #7c3aed;
+}
+[data-accent="emerald"] {
+  --color-wine-50: #ecfdf5;
+  --color-wine-100: #d1fae5;
+  --color-wine-200: #a7f3d0;
+  --color-wine-300: #6ee7b7;
+  --color-wine-400: #34d399;
+  --color-wine-500: #10b981;
+  --color-wine-600: #059669;
+  --color-wine-700: #047857;
+  --color-wine-800: #065f46;
+  --color-wine-900: #064e3b;
+  --color-wine-950: #022c22;
+  --color-gold-100: #d1fae5;
+  --color-gold-200: #a7f3d0;
+  --color-gold-300: #6ee7b7;
+  --color-gold-400: #34d399;
+  --color-gold-500: #10b981;
+  --color-gold-600: #059669;
+}
+[data-accent="blue"] {
+  --color-wine-50: #eff6ff;
+  --color-wine-100: #dbeafe;
+  --color-wine-200: #bfdbfe;
+  --color-wine-300: #93c5fd;
+  --color-wine-400: #60a5fa;
+  --color-wine-500: #3b82f6;
+  --color-wine-600: #2563eb;
+  --color-wine-700: #1d4ed8;
+  --color-wine-800: #1e40af;
+  --color-wine-900: #1e3a8a;
+  --color-wine-950: #172554;
+  --color-gold-100: #dbeafe;
+  --color-gold-200: #bfdbfe;
+  --color-gold-300: #93c5fd;
+  --color-gold-400: #60a5fa;
+  --color-gold-500: #3b82f6;
+  --color-gold-600: #2563eb;
+}
+[data-accent="ruby"] {
+  --color-wine-50: #fff1f2;
+  --color-wine-100: #ffe4e6;
+  --color-wine-200: #fecdd3;
+  --color-wine-300: #fda4af;
+  --color-wine-400: #fb7185;
+  --color-wine-500: #f43f5e;
+  --color-wine-600: #e11d48;
+  --color-wine-700: #be123c;
+  --color-wine-800: #9f1239;
+  --color-wine-900: #881337;
+  --color-wine-950: #4c0519;
+  --color-gold-100: #ffe4e6;
+  --color-gold-200: #fecdd3;
+  --color-gold-300: #fda4af;
+  --color-gold-400: #fb7185;
+  --color-gold-500: #f43f5e;
+  --color-gold-600: #e11d48;
+}
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
