@@ -39,6 +39,7 @@ import roleRoutes from './modules/roles/roles.routes.js';
 import saleRoutes from './modules/sales/sales.routes.js';
 import searchRoutes from './modules/search/search.routes.js';
 import settingsRoutes from './modules/settings/settings.routes.js';
+import stocksRoutes from './modules/stocks/stocks.routes.js';
 import supplierRoutes from './modules/suppliers/suppliers.routes.js';
 import unitsRoutes from './modules/units/units.routes.js';
 import batchesRoutes from './modules/batches/batches.routes.js';
@@ -190,6 +191,7 @@ export function createApp() {
   mountSecured('/batches', batchesRoutes);
   mountSecured('/depot-supply', depotSupplyRoutes);
   mountSecured('/sales-targets', salesTargetRoutes);
+  mountSecured('/stocks', stocksRoutes);
   mountSecured('/compliance', complianceRoutes);
   mountSecured('/employees', employeeRoutes);
   mountSecured('/attendance', attendanceRoutes);
