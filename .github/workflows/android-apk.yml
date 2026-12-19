@@ -1,5 +1,17 @@
 name: Build Android APK
 
+# Builds the Android app (a Capacitor shell that opens the live ERP) and publishes it to the
+# "mobile-latest" GitHub release, so phones can always download it from one permanent link:
+#   https://github.com/<owner>/<repo>/releases/latest/download/amber-erp.apk
+#
+# Signing: when the ANDROID_KEYSTORE_* secrets are set the APK is release-signed with that key, so
+# every new build installs as an update over the previous one. Without them a debug-signed APK is
+# built (installable, but each build has a different signature: uninstall the old app first).
+#   ANDROID_KEYSTORE_BASE64   base64 of the .jks/.keystore file
+#   ANDROID_KEYSTORE_PASSWORD keystore password
+#   ANDROID_KEY_ALIAS         key alias
+#   ANDROID_KEY_PASSWORD      key password
+
 on:
   workflow_dispatch:
     inputs:
@@ -7,20 +19,32 @@ on:
         description: Site the app opens (the deployed ERP)
         default: https://amber-spirits-web.onrender.com
         required: true
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - apps/web/public/icons/**
+      - .github/workflows/android-apk.yml
 
 permissions:
-  contents: read
+  contents: write # publish the APK to the mobile-latest release
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
 
 jobs:
   apk:
-    name: Debug APK
+    name: Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/mobile
     env:
-      APP_URL: ${{ inputs.app_url }}
+      # Manual runs can point at another environment; pushes use the repo variable or the live site.
+      APP_URL: ${{ inputs.app_url || vars.MOBILE_APP_URL || 'https://amber-spirits-web.onrender.com' }}
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,18 +75,54 @@ jobs:
       - name: Light status-bar icons (the app is dark)
         run: |
           python3 - <<'PY'
-          import re
           p = 'android/app/src/main/res/values/styles.xml'
           s = open(p).read()
           s = s.replace('<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowLightStatusBar">false</item>\n        <item name="android:windowLightNavigationBar">false</item>', 1)
           open(p, 'w').write(s)
           PY
+      - name: Version from the build number (so each build installs as an update)
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
       - run: npx cap sync android
-      - name: Build debug APK
+
+      - name: Build release APK (signed with the project key)
+        if: env.KEYSTORE_B64 != ''
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/amber-erp.apk"
+          rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Build debug APK (no signing key configured)
+        if: env.KEYSTORE_B64 == ''
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/amber-erp.apk"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: amber-erp-debug-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: amber-erp-apk
+          path: ${{ runner.temp }}/amber-erp.apk
           if-no-files-found: error
+      - name: Publish to the mobile-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: Amber ERP mobile app (latest)
+          make_latest: true
+          files: ${{ runner.temp }}/amber-erp.apk
+          body: |
+            **Android:** download [amber-erp.apk](https://github.com/${{ github.repository }}/releases/latest/download/amber-erp.apk) on the phone, open it and allow "Install unknown apps".
+            The app opens ${{ env.APP_URL }}; website updates appear in the app automatically.
+
+            Build ${{ github.run_number }} from ${{ github.sha }} (${{ env.KEYSTORE_B64 != '' && 'release-signed' || 'debug-signed: uninstall the previous app before installing' }}).

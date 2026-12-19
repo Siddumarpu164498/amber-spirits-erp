@@ -1,0 +1,116 @@
+name: Build iOS app
+
+# Builds the iPhone app (a Capacitor shell that opens the live ERP) on a GitHub macOS runner.
+#
+# Without Apple secrets: compiles a simulator build to prove the project builds (it can't be
+# installed on a real iPhone; Apple requires signing for that).
+#
+# With the secrets below: archives a signed build and uploads it to TestFlight, from where testers
+# install it with the free TestFlight app. Signing is automatic (Xcode cloud-managed certificates
+# through the App Store Connect API key), so no certificate or profile files are needed.
+#   IOS_TEAM_ID                10-character Apple Developer Team ID
+#   APPSTORE_API_KEY_ID        App Store Connect API key ID (role: Admin or App Manager)
+#   APPSTORE_API_ISSUER_ID     API key issuer ID
+#   APPSTORE_API_PRIVATE_KEY   contents of the AuthKey_XXXX.p8 file
+# One-time setup in App Store Connect: create an app with bundle ID com.amberspirits.erp.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Site the app opens (the deployed ERP)
+        default: https://amber-spirits-web.onrender.com
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - apps/web/public/icons/**
+      - .github/workflows/ios-app.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-app
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS app
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      APP_URL: ${{ inputs.app_url || vars.MOBILE_APP_URL || 'https://amber-spirits-web.onrender.com' }}
+      TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Generate iOS project
+        run: npx cap add ios
+      - name: App icon (from the web app's icons)
+        run: |
+          set -e
+          icon_dir=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          target=$(ls "$icon_dir"/*.png | head -1)
+          # iOS icons must not have transparency; the source icon is already opaque RGB.
+          sips -z 1024 1024 ../web/public/icons/icon-512.png --out "$target" > /dev/null
+          sips -g pixelWidth -g pixelHeight "$target"
+      - name: Version from the build number
+        working-directory: apps/mobile/ios/App
+        run: |
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = ${GITHUB_RUN_NUMBER};/g; s/MARKETING_VERSION = [0-9.]+;/MARKETING_VERSION = 1.0.${GITHUB_RUN_NUMBER};/g" App.xcodeproj/project.pbxproj
+      - run: npx cap sync ios
+
+      - name: Simulator build (no Apple signing configured)
+        if: env.API_KEY_ID == ''
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 20
+          echo "::notice::Built for the iOS simulator only. Add the Apple secrets (see the top of ios-app.yml) to get a TestFlight build installable on iPhones."
+
+      - name: Archive and upload to TestFlight
+        if: env.API_KEY_ID != ''
+        working-directory: apps/mobile/ios/App
+        run: |
+          set -e
+          key_dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$key_dir"
+          key_path="$key_dir/AuthKey_${API_KEY_ID}.p8"
+          printf '%s' "$API_PRIVATE_KEY" > "$key_path"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key_path" -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_ISSUER_ID")
+
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER=com.amberspirits.erp \
+            "${auth[@]}" archive | tail -n 20
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+
+          # destination=upload sends the build straight to App Store Connect / TestFlight.
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            "${auth[@]}" | tail -n 20
+          rm -f "$key_path"
+          echo "::notice::Uploaded build ${GITHUB_RUN_NUMBER} to TestFlight. It appears in App Store Connect after Apple finishes processing (usually 5–15 minutes)."

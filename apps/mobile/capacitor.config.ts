@@ -21,6 +21,11 @@ const config: CapacitorConfig = {
     // navigation bar instead of sliding underneath them (which made headers overlap the clock/battery).
     adjustMarginsForEdgeToEdge: 'force',
   },
+  ios: {
+    // Keep the page clear of the notch and home indicator, like Android's edge-to-edge margins.
+    contentInset: 'always',
+    backgroundColor: '#0a0a0a',
+  },
 };
 
 export default config;
