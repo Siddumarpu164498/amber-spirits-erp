@@ -82,7 +82,10 @@ export function computeWastagePct(
   if (!isRuleEnabled(rule ?? undefined)) return undefined;
   const mode = rule!.value_json?.mode;
   if (mode !== 'consumption' && mode !== 'production') return undefined;
-  return wastagePercent(mode, line);
+  const pct = wastagePercent(mode, line);
+  // The column holds up to 9,999.9999%; anything larger means the quantities are inconsistent
+  // (e.g. a side-calculation row imported as a stock line), so store no % rather than fail the save.
+  return pct != null && Math.abs(pct) >= 10_000 ? null : pct;
 }
 
 /**

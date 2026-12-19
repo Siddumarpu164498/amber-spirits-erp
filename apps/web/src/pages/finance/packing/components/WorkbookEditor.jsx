@@ -164,11 +164,6 @@ export default function WorkbookEditor({
             .filter((key) => key.startsWith('finance-com'))
             .forEach((key) => localStorage.removeItem(key))
           localStorage.setItem('finance-cleared-uploads', clearId)
-          try {
-            await fetch(`/api/workbooks/${encodeURIComponent(`${storageKey}-empty`)}`, { method: 'DELETE' })
-          } catch {
-            // Saved files are also removed from disk when present.
-          }
         }
         const saveKeys = [`${storageKey}-empty`, ...legacyStorageKeys.map((key) => `${key}-empty`)]
         let saved = null
