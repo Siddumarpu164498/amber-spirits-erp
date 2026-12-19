@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
+import { installNativeBackHandler } from './lib/nativeBack'
 
 /**
  * VITE_APP_MODE=site builds only the customer website, served at / (for a public domain).
@@ -28,6 +29,7 @@ async function boot() {
   )
 }
 
+installNativeBackHandler()
 void boot()
 
 // Installable app: the service worker only runs on the deployed (HTTPS) build, never in `vite dev`.

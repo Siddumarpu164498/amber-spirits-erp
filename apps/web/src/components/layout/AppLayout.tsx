@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTheme } from '@/context/ThemeContext'
 import { cn } from '@/lib/format'
+import { BACK_EVENT } from '@/lib/nativeBack'
 import { BranchSelector } from './BranchSelector'
 import { GlobalSearch } from './GlobalSearch'
 import { NotificationsMenu } from './NotificationsMenu'
@@ -18,6 +19,17 @@ export function AppLayout() {
   const location = useLocation()
 
   useEffect(() => setMobileOpen(false), [location.pathname])
+
+  // Android back button / gesture closes the open mobile menu before leaving the screen.
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onBack = (event: Event) => {
+      event.preventDefault()
+      setMobileOpen(false)
+    }
+    window.addEventListener(BACK_EVENT, onBack)
+    return () => window.removeEventListener(BACK_EVENT, onBack)
+  }, [mobileOpen])
 
   const toggleCollapsed = () => {
     setCollapsed((value) => {

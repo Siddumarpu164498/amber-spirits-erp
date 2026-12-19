@@ -194,6 +194,9 @@
 
 @layer base {
   html {
+    /* No rubber-band / pull-to-refresh bounce: it made pages jump and flash in the Android app. */
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
