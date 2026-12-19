@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  GSTIN_PATTERN, closingBalance, consumption, financialYear, isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
+  DEFAULT_AUTO_PO_SETTINGS, GSTIN_PATTERN, closingBalance, consumption, financialYear, isLowStock, perCaseFor, planLine, purchaseOrderTotals,
+  reorderQuantity,
 } from '../../src/modules/stocks/stocks.calc.js';
+
+const D = DEFAULT_AUTO_PO_SETTINGS;
 
 describe('financialYear', () => {
   it('starts on 1 April', () => {
@@ -68,13 +71,23 @@ describe('production consumption', () => {
 });
 
 describe('low stock', () => {
-  it('uses separate thresholds for cartons and other materials', () => {
-    assert.equal(isLowStock('Caps', 24999), true);
-    assert.equal(isLowStock('Caps', 25000), false);
-    assert.equal(isLowStock('CC Boxes', 1999), true);
-    assert.equal(isLowStock('CC Boxes', 2000), false);
-    assert.equal(reorderQuantity('CC Boxes'), 3000);
-    assert.equal(reorderQuantity('Labels'), 50000);
+  it('uses separate thresholds for cartons and other materials (shipped defaults)', () => {
+    assert.equal(isLowStock('Caps', 24999, D), true);
+    assert.equal(isLowStock('Caps', 25000, D), false);
+    assert.equal(isLowStock('CC Boxes', 1999, D), true);
+    assert.equal(isLowStock('CC Boxes', 2000, D), false);
+    assert.equal(reorderQuantity('CC Boxes', D), 3000);
+    assert.equal(reorderQuantity('Labels', D), 50000);
+    assert.equal(D.gst_rate, 18);
+  });
+  it('follows edited settings', () => {
+    const s = { ...D, low_stock_bottles: 1000, low_stock_cases: 50, order_bottles: 7000, order_cases: 120 };
+    assert.equal(isLowStock('Caps', 999, s), true);
+    assert.equal(isLowStock('Caps', 1000, s), false);
+    assert.equal(isLowStock('CC Boxes', 49, s), true);
+    assert.equal(isLowStock('CC Boxes', 50, s), false);
+    assert.equal(reorderQuantity('CC Boxes', s), 120);
+    assert.equal(reorderQuantity('Bottles', s), 7000);
   });
 });
 
@@ -82,13 +95,26 @@ describe('planLine', () => {
   const sup = (id: string) => ({ id, hsn_code: null, payment_terms: '30days' });
   const byCode = new Map([['Silver Prints', sup('sp')], ['Alutop', sup('al')], ['HSIL', sup('hs')]]);
   it('routes labels, caps and glass bottles to their suppliers', () => {
-    assert.equal(planLine({ material_type: 'Front Labels', container_type: 'PET', size_ml: 750 }, byCode, undefined).supplier?.id, 'sp');
-    assert.equal(planLine({ material_type: 'Caps', container_type: 'PET', size_ml: 180 }, byCode, undefined).supplier?.id, 'al');
-    assert.equal(planLine({ material_type: 'Bottles', container_type: 'GLASS', size_ml: 750 }, byCode, undefined).supplier?.id, 'hs');
+    assert.equal(planLine({ material_type: 'Front Labels', container_type: 'PET', size_ml: 750 }, byCode, undefined, D).supplier?.id, 'sp');
+    assert.equal(planLine({ material_type: 'Caps', container_type: 'PET', size_ml: 180 }, byCode, undefined, D).supplier?.id, 'al');
+    assert.equal(planLine({ material_type: 'Bottles', container_type: 'GLASS', size_ml: 750 }, byCode, undefined, D).supplier?.id, 'hs');
   });
   it('falls back when the preferred supplier is missing', () => {
-    const r = planLine({ material_type: 'CC Boxes', container_type: 'PET', size_ml: 180 }, byCode, sup('fb'));
+    const r = planLine({ material_type: 'CC Boxes', container_type: 'PET', size_ml: 180 }, byCode, sup('fb'), D);
     assert.equal(r.supplier?.id, 'fb');
+  });
+  it('uses the indicative rates from settings', () => {
+    const line = (material_type: string, container_type = 'PET', size_ml = 750) => ({ material_type, container_type, size_ml });
+    assert.equal(planLine(line('Front Labels'), byCode, undefined, D).rate, 0.57);
+    assert.equal(planLine(line('Front Labels', 'PET', 180), byCode, undefined, D).rate, 0.2);
+    assert.equal(planLine(line('Caps'), byCode, undefined, D).rate, 0.95);
+    assert.equal(planLine(line('CC Boxes'), byCode, undefined, D).rate, 18.5);
+    assert.equal(planLine(line('Monocartons'), byCode, undefined, D).rate, 14);
+    assert.equal(planLine(line('Bottles', 'GLASS'), byCode, undefined, D).rate, 9.5);
+    assert.equal(planLine(line('Bottles'), byCode, undefined, D).rate, 3.2);
+    const edited = { ...D, rates: { ...D.rates, cap: 1.1, pet_bottle: 2.75 } };
+    assert.equal(planLine(line('Caps'), byCode, undefined, edited).rate, 1.1);
+    assert.equal(planLine(line('Bottles'), byCode, undefined, edited).rate, 2.75);
   });
 });
 

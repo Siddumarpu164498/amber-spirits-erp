@@ -24,6 +24,7 @@ import { Select } from '@/components/ui/Field'
 import { Tabs } from '@/components/ui/Misc'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam } from '@/hooks/useListQuery'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { formatCompactCurrency, formatNumber } from '@/lib/format'
 import { inventoryService } from '@/services/inventory.service'
 import { AdjustmentsTab } from './tabs/AdjustmentsTab'
@@ -65,6 +66,7 @@ const LEGACY_TAB_MAP: Record<string, TabId> = {
 }
 
 export function InventoryPage() {
+  const seeCost = useCanSeeCost()
   const [params, setParams] = useSearchParams()
   const rawTab = params.get('tab') ?? 'overview'
   const mapped = LEGACY_TAB_MAP[rawTab] ?? rawTab
@@ -91,7 +93,7 @@ export function InventoryPage() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
         <MiniStat label="SKUs" value={formatNumber(totals?.products)} icon={<Package />} loading={summary.loading && !totals} />
         <MiniStat label="Units" value={formatNumber(totals?.units)} icon={<Warehouse />} tone="sky" loading={summary.loading && !totals} />
-        <MiniStat label="Cost value" value={formatCompactCurrency(totals?.cost_value)} icon={<Scale />} tone="gold" loading={summary.loading && !totals} />
+        {seeCost && <MiniStat label="Cost value" value={formatCompactCurrency(totals?.cost_value)} icon={<Scale />} tone="gold" loading={summary.loading && !totals} />}
         <MiniStat label="Retail value" value={formatCompactCurrency(totals?.retail_value)} icon={<TrendingDown />} tone="violet" loading={summary.loading && !totals} />
         <MiniStat
           label="Low stock"

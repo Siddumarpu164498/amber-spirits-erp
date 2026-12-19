@@ -7,6 +7,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
+import { redactCost } from '../../services/access.service.js';
 import { logActivity } from '../../services/activity.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
@@ -83,7 +84,7 @@ router.get('/', requirePermission('inventory.view'), async (req, res) => {
     page: filters.page,
     pageSize: filters.pageSize,
   });
-  res.json(result);
+  res.json({ ...result, data: redactCost(auth, result.data, ['cost_price', 'cost_value']) });
 });
 
 router.get('/summary', requirePermission('inventory.view'), async (req, res) => {
@@ -121,7 +122,14 @@ router.get('/summary', requirePermission('inventory.view'), async (req, res) => 
       [branchIds],
     ),
   ]);
-  res.json({ data: { totals, by_category: byCategory, by_branch: byBranch } });
+  // Stock at cost is purchase-price data: Sales and other non-purchasing roles see retail value only.
+  res.json({
+    data: {
+      totals: totals && redactCost(auth, [totals], ['cost_value'])[0],
+      by_category: redactCost(auth, byCategory, ['cost_value']),
+      by_branch: redactCost(auth, byBranch, ['cost_value']),
+    },
+  });
 });
 
 router.get('/movements', requirePermission('inventory.view'), async (req, res) => {
@@ -151,7 +159,7 @@ router.get('/movements', requirePermission('inventory.view'), async (req, res) =
     page: filters.page,
     pageSize: filters.pageSize,
   });
-  res.json(result);
+  res.json({ ...result, data: redactCost(auth, result.data, ['unit_cost']) });
 });
 
 /** Stock grouped by the supplier it was received from (verified goods receipts). */
@@ -177,7 +185,7 @@ router.get('/by-supplier', requirePermission('inventory.view'), async (req, res)
       limit 1000`,
     [branchIds],
   );
-  res.json({ data: rows });
+  res.json({ data: redactCost(auth, rows, ['received_value']) });
 });
 
 const adjustmentSchema = z.object({

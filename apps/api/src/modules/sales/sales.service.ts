@@ -2,7 +2,7 @@ import type { PoolClient } from '../../db/pool.js'
 import { query, queryOne } from '../../db/pool.js';
 import { AppError, badRequest, conflict } from '../../lib/errors.js';
 import { round2 } from '../../lib/paging.js';
-import { recordPayment } from '../../services/ledger.service.js';
+import { applyCustomerAdvance, customerAdvance, recordPayment } from '../../services/ledger.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
 import { applyStockChanges, type StockResult } from '../../services/stock.service.js';
 import { assertChequeNumberFree } from '../cheques/cheques.service.js';
@@ -81,14 +81,21 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
 
   let customer: { id: string; full_name: string; credit_limit: number; branch_id: string; status: string } | null = null;
   if (input.customerId) {
-    customer = await queryOne(`select id, full_name, credit_limit, branch_id, status from customers where id = $1`, [input.customerId], client);
+    // Credit sales lock the customer so concurrent sales cannot spend the same advance or credit headroom.
+    customer = await queryOne(
+      `select id, full_name, credit_limit, branch_id, status from customers where id = $1${input.paymentMethod === 'credit' ? ' for update' : ''}`,
+      [input.customerId],
+      client,
+    );
     if (!customer) throw badRequest('Customer not found');
     if (customer.status === 'blocked') throw conflict(`${customer.full_name} is blocked and cannot be billed`);
     if (input.source !== 'excel' && customer.branch_id !== input.branchId) {
       throw badRequest(`${customer.full_name} is a customer of another branch`, { customer_id: 'Select a customer of this branch' });
     }
   }
-  if (input.paymentMethod === 'credit') {
+  // Money the customer paid in advance settles a credit sale first; only the rest needs credit.
+  const advance = input.paymentMethod === 'credit' && customer && input.source !== 'excel' ? await customerAdvance(client, customer.id) : 0;
+  if (input.paymentMethod === 'credit' && !(customer && advance >= totals.total)) {
     if (!customer) throw badRequest('Select a customer for credit sales', { customer_id: 'Required for credit sales' });
     if (customer.credit_limit <= 0) throw conflict(`${customer.full_name} has no credit limit set`);
     const outstanding = await queryOne<{ amount: number }>(
@@ -97,7 +104,7 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
       [customer.id],
       client,
     );
-    const due = (outstanding?.amount ?? 0) + totals.total;
+    const due = round2((outstanding?.amount ?? 0) + totals.total - advance);
     if (due > customer.credit_limit) {
       throw conflict(`This sale would take ${customer.full_name} to ${due.toFixed(2)}, above the credit limit of ${customer.credit_limit.toFixed(2)}`);
     }
@@ -163,6 +170,8 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
       notes: `Payment for ${invoiceNumber}`, importId: input.importId ?? null,
     });
     receiptNumber = payment.receiptNumber;
+  } else if (input.paymentMethod === 'credit' && customer && input.source !== 'excel') {
+    await applyCustomerAdvance(client, { saleId: sale.id, customerId: customer.id, invoiceNumber, userId: input.userId });
   }
 
   return { id: sale.id, invoiceNumber, totals, stock, receiptNumber, branchName: branch.name };

@@ -1,5 +1,6 @@
 import { Bot, Boxes, FlaskConical, Layers, Package, ReceiptText } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { MiniStat } from '@/components/data/Stats'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/Card'
@@ -11,17 +12,22 @@ import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
 import { formatCompactCurrency, formatNumber } from '@/lib/format'
 import { stocksService } from '@/services/stocks.service'
+import { AutoPoSettingsCard } from './AutoPoSettingsCard'
 import { MastersTab } from './MastersTab'
 import { PackagingTab } from './PackagingTab'
 import { PurchaseOrdersTab } from './PurchaseOrdersTab'
 import { RawTab } from './RawTab'
 
 type TabId = 'packaging' | 'raw' | 'po' | 'masters'
+const TAB_IDS: TabId[] = ['packaging', 'raw', 'po', 'masters']
 
 export function StocksPage() {
   const { can } = useAuth()
   const toast = useToast()
-  const [tab, setTab] = useState<TabId>('packaging')
+  // The active tab lives in the URL so deep links such as /stocks?tab=po open the right tab.
+  const [params, setParams] = useSearchParams()
+  const rawTab = params.get('tab')
+  const tab: TabId = TAB_IDS.includes(rawTab as TabId) ? (rawTab as TabId) : 'packaging'
   const [poKey, setPoKey] = useState(0)
   const [lowOnly, setLowOnly] = useState(false)
   const [agentRunning, setAgentRunning] = useState(false)
@@ -68,7 +74,12 @@ export function StocksPage() {
   }
 
   const showTab = (next: TabId, low: boolean) => {
-    setTab(next)
+    setParams((current) => {
+      const updated = new URLSearchParams(current)
+      if (next === 'packaging') updated.delete('tab')
+      else updated.set('tab', next)
+      return updated
+    }, { replace: true })
     setLowOnly(low)
   }
 
@@ -110,7 +121,10 @@ export function StocksPage() {
       ) : tab === 'raw' ? (
         <RawTab meta={meta.data} lowOnly={lowOnly} onLowOnly={setLowOnly} onChanged={() => void summary.reload()} />
       ) : tab === 'po' ? (
-        <PurchaseOrdersTab meta={meta.data} refreshKey={poKey} onChanged={() => void summary.reload()} />
+        <>
+          <PurchaseOrdersTab meta={meta.data} refreshKey={poKey} onChanged={() => void summary.reload()} />
+          {can('stocks.update') && <AutoPoSettingsCard onSaved={() => void summary.reload()} />}
+        </>
       ) : (
         <MastersTab meta={meta.data} onChanged={reloadMeta} />
       )}

@@ -215,7 +215,7 @@ export function PurchaseDetailModal({
           {[
             { label: 'Total', value: money(purchase.total_amount) },
             { label: 'Paid', value: money(purchase.paid_amount) },
-            { label: 'Balance due', value: money(balance) },
+            { label: 'Balance due (received goods)', value: money(balance) },
             {
               label: 'Received',
               value: `${purchase.received_quantity} / ${purchase.ordered_quantity}`,

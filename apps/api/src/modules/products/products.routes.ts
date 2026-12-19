@@ -9,6 +9,7 @@ import { BOTTLE_SIZES_ML, isProductBrand, PRODUCT_BRANDS } from '../../lib/produ
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
 import { imageUpload } from '../../middleware/upload.js';
+import { canSeeCost, redactCost } from '../../services/access.service.js';
 import { logActivity } from '../../services/activity.service.js';
 import { removeImageByUrl, uploadImage } from '../../services/storage.service.js';
 import { applyStockChanges } from '../../services/stock.service.js';
@@ -146,6 +147,9 @@ const PRODUCT_FROM = (branchParam: string) => `
      where sm.product_id = p.id and (${branchParam}::uuid[] is null or sm.branch_id = any(${branchParam}))
   ) mov on true`;
 
+/** Purchase-price fields hidden from users without cost access (see canSeeCost). */
+const COST_FIELDS = ['cost_price'] as const;
+
 async function assertUniqueBrandSize(
   client: PoolClient,
   brand: string | null | undefined,
@@ -199,7 +203,7 @@ router.get('/', requireAnyPermission('products.view', 'inventory.view', 'sales.c
     page: filters.page,
     pageSize: filters.pageSize,
   });
-  res.json(result);
+  res.json({ ...result, data: redactCost(auth, result.data, COST_FIELDS) });
 });
 
 router.get('/brands', requireAnyPermission('products.view', 'inventory.view', 'sales.create', 'purchases.create'), async (_req, res) => {
@@ -275,7 +279,7 @@ router.get('/lookup', requireAnyPermission('sales.create', 'products.view', 'pur
       limit 30`,
     [filters.branch_id, filters.q, includeUnassigned],
   );
-  res.json({ data: rows });
+  res.json({ data: redactCost(auth, rows, COST_FIELDS) });
 });
 
 async function loadProduct(id: string, auth: AuthContext) {
@@ -301,7 +305,8 @@ async function loadProduct(id: string, auth: AuthContext) {
       [id, branchIds],
     ),
   ]);
-  return { ...product, variants, branches };
+  const [visible] = redactCost(auth, [product as Record<string, unknown>], COST_FIELDS);
+  return { ...visible, variants: redactCost(auth, variants as Array<Record<string, unknown>>, COST_FIELDS), branches };
 }
 
 router.get('/:id', requireAnyPermission('products.view', 'inventory.view'), async (req, res) => {
@@ -410,6 +415,8 @@ router.put('/:id', requirePermission('products.update'), async (req, res) => {
         `select selling_price, cost_price from products where id = $1 for update`, [id], client,
       );
       if (!existing) throw notFound('Product not found');
+      // Users who cannot see cost never receive it, so they cannot change it either: keep the stored value.
+      if (!canSeeCost(auth)) body.cost_price = existing.cost_price;
       await assertCanEditProduct(client, auth, id);
       await assertUniqueBrandSize(client, body.brand, body.volume_ml, id);
       await client.query(

@@ -24,6 +24,7 @@ import { Input, Select } from '@/components/ui/Field'
 import { Badge, EmptyState, ErrorState, Skeleton, statusTone } from '@/components/ui/Feedback'
 import { Dropdown, MenuItem, Pagination } from '@/components/ui/Misc'
 import { useAuth } from '@/context/AuthContext'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
@@ -46,6 +47,7 @@ type ViewMode = 'table' | 'grid'
 
 export function ProductsPage() {
   const { can } = useAuth()
+  const seeCost = useCanSeeCost()
   const toast = useToast()
   const confirm = useConfirm()
 
@@ -394,7 +396,7 @@ export function ProductsPage() {
                 { key: 'stock', header: 'Current', value: (r) => r.stock_quantity },
                 { key: 'min', header: 'Min level', value: (r) => r.reorder_level ?? 0 },
                 { key: 'stock_status', header: 'Stock status', value: (r) => r.stock_status },
-                { key: 'cost', header: 'Purchase', value: (r) => r.cost_price },
+                ...(seeCost ? [{ key: 'cost', header: 'Purchase', value: (r: Product) => r.cost_price ?? '' }] : []),
                 { key: 'selling', header: 'Selling', value: (r) => r.selling_price },
                 { key: 'status', header: 'Status', value: (r) => (r.is_active ? 'active' : 'inactive') },
               ]}

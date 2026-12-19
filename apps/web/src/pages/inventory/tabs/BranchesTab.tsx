@@ -1,6 +1,7 @@
 import { Building2 } from 'lucide-react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { Card } from '@/components/ui/Card'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import type { InventorySummaryBranch } from '@/types/inventory'
 
@@ -15,6 +16,7 @@ export function BranchesTab({
   error: unknown
   onRetry: () => void
 }) {
+  const seeCost = useCanSeeCost()
   const columns: Column<InventorySummaryBranch>[] = [
     {
       key: 'branch',
@@ -35,7 +37,7 @@ export function BranchesTab({
   return (
     <Card>
       <DataTable
-        columns={columns}
+        columns={seeCost ? columns : columns.filter((c) => c.key !== 'cost')}
         rows={branches}
         rowKey={(r) => r.id}
         loading={loading}

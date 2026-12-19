@@ -51,7 +51,7 @@ export interface Product {
   volume_ml: number | null
   barcode: string | null
   sku: string
-  cost_price: number
+  cost_price: number | null
   selling_price: number
   mrp: number | null
   tax_rate: number
@@ -87,7 +87,7 @@ export interface ProductVariant {
   volume_ml: number | null
   selling_price: number
   mrp: number | null
-  cost_price: number
+  cost_price: number | null
   is_active: boolean
 }
 

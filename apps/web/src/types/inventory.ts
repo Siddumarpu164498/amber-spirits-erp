@@ -38,13 +38,13 @@ export interface InventoryItem {
   barcode: string | null
   brand: string | null
   volume_ml: number | null
-  cost_price: number
+  cost_price: number | null
   selling_price: number
   product_active: boolean
   category_name: string | null
   branch_name: string
   branch_code: string
-  cost_value: number
+  cost_value: number | null
   retail_value: number
   stock_status: StockStatus
   opening: number
@@ -74,7 +74,7 @@ export interface InventorySummaryTotals {
   items: number
   products: number
   units: number
-  cost_value: number
+  cost_value: number | null
   retail_value: number
   out_of_stock: number
   low_stock: number
@@ -83,7 +83,7 @@ export interface InventorySummaryTotals {
 export interface InventorySummaryCategory {
   category: string
   units: number
-  cost_value: number
+  cost_value: number | null
   retail_value: number
 }
 
@@ -92,7 +92,7 @@ export interface InventorySummaryBranch {
   name: string
   code: string
   units: number
-  cost_value: number
+  cost_value: number | null
   retail_value: number
   low_or_out: number
 }
@@ -226,7 +226,7 @@ export interface SupplierStockRow {
   product_name: string
   sku: string
   received_quantity: number
-  received_value: number
+  received_value: number | null
   last_received: string | null
   current_stock: number
 }

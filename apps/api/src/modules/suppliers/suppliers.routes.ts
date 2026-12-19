@@ -7,6 +7,7 @@ import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, optionalPersonName, optionalPhone, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { receivedValueSql } from '../../services/ledger.service.js';
 import type { AuthContext } from '../../types/auth.js';
 
 const router = Router();
@@ -31,19 +32,23 @@ const supplierSchema = z.object({
   status: z.enum(['active', 'inactive']).default('active'),
 });
 
-/** opening balance + purchases owed − net payments made. */
+/**
+ * opening balance + value of goods received (verified GRNs) − net payments made.
+ * Ordered-but-not-received purchase orders are not owed; a negative balance is an advance paid to the supplier.
+ */
 const BALANCE = `
   left join lateral (
     select
       coalesce((select sum(pu.total_amount) from purchases pu where pu.supplier_id = s.id and pu.status not in ('draft', 'cancelled')), 0) as purchases_total,
+      coalesce((select sum(${receivedValueSql('pu')}) from purchases pu where pu.supplier_id = s.id and pu.status not in ('draft', 'cancelled')), 0) as received_total,
       coalesce((select sum(case when pm.direction = 'out' then pm.amount else -pm.amount end) from payments pm
                  where pm.supplier_id = s.id and pm.status = 'completed'), 0) as paid_total,
       (select max(pu.purchase_date) from purchases pu where pu.supplier_id = s.id and pu.status <> 'cancelled') as last_purchase_date,
       (select count(*)::int from purchases pu where pu.supplier_id = s.id and pu.status in ('ordered', 'partially_received')) as open_orders
   ) bal on true`;
 const SUPPLIER_SELECT = `
-  s.*, b.name as branch_name, bal.purchases_total, bal.paid_total, bal.last_purchase_date, bal.open_orders,
-  (s.opening_balance + bal.purchases_total - bal.paid_total) as balance,
+  s.*, b.name as branch_name, bal.purchases_total, bal.received_total, bal.paid_total, bal.last_purchase_date, bal.open_orders,
+  (s.opening_balance + bal.received_total - bal.paid_total) as balance,
   (select count(*)::int from supplier_products sp where sp.supplier_id = s.id) as product_count`;
 
 const visibleTo = (index: number) => `($${index}::uuid[] is null or s.branch_id is null or s.branch_id = any($${index}))`;
@@ -63,7 +68,7 @@ router.get('/', requireAnyPermission('suppliers.view', 'purchases.view'), async 
       where ${visibleTo(1)}
         and ($2::text is null or s.name ilike '%' || $2 || '%' or s.phone ilike '%' || $2 || '%' or s.tax_number ilike '%' || $2 || '%' or s.contact_person ilike '%' || $2 || '%')
         and ($3::text is null or s.status = $3)
-        and (not $4::boolean or (s.opening_balance + bal.purchases_total - bal.paid_total) > 0)`,
+        and (not $4::boolean or (s.opening_balance + bal.received_total - bal.paid_total) > 0)`,
     orderBy: 's.name',
     params: [branchIds, filters.search || null, filters.status ?? null, filters.with_balance === 'true'],
     page: filters.page,
@@ -111,7 +116,7 @@ router.get('/:id', requireAnyPermission('suppliers.view', 'purchases.view'), asy
   res.json({ data: await loadSupplier(parse(uuidParam, req.params.id), getAuth(req)) });
 });
 
-/** Chronological ledger with running balance: purchases increase, payments decrease what is owed. */
+/** Chronological ledger with running balance: verified goods receipts increase, payments decrease what is owed. */
 router.get('/:id/ledger', requireAnyPermission('suppliers.view', 'payments.view'), async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
@@ -123,10 +128,26 @@ router.get('/:id/ledger', requireAnyPermission('suppliers.view', 'payments.view'
   const branchIds = resolveBranchFilter(auth, req.query.branch_id);
   const entries = await query<{ debit: number; credit: number }>(
     `select * from (
-       select pu.purchase_date as entry_date, 'purchase' as entry_type, pu.purchase_number as reference,
-              coalesce(pu.supplier_invoice, '') as description, pu.total_amount as debit, 0::numeric as credit, b.name as branch_name, pu.id as source_id
-         from purchases pu join branches b on b.id = pu.branch_id
-        where pu.supplier_id = $1 and pu.status not in ('draft', 'cancelled') and ($2::uuid[] is null or pu.branch_id = any($2))
+       -- One debit per verified goods receipt. Cumulative rounding makes a purchase's receipts add up to
+       -- exactly its received value (and to its total once fully received).
+       select received_date as entry_date, 'purchase' as entry_type, purchase_number || ' / ' || receipt_number as reference,
+              description, round(cumulative, 2) - round(coalesce(lag(cumulative) over (partition by purchase_id order by received_date, verified_at, receipt_id), 0), 2) as debit,
+              0::numeric as credit, branch_name, purchase_id as source_id
+         from (
+           select pr.id as receipt_id, pr.received_date, pr.verified_at, pr.receipt_number, pu.id as purchase_id, pu.purchase_number,
+                  coalesce(pu.supplier_invoice, '') as description, b.name as branch_name,
+                  sum(sum(pri.quantity * pi.line_total / pi.quantity) * pu.total_amount / nullif(tot.lines, 0))
+                    over (partition by pu.id order by pr.received_date, pr.verified_at, pr.id) as cumulative
+             from purchase_receipts pr
+             join purchases pu on pu.id = pr.purchase_id
+             join branches b on b.id = pu.branch_id
+             join purchase_receipt_items pri on pri.receipt_id = pr.id
+             join purchase_items pi on pi.id = pri.purchase_item_id
+             cross join lateral (select sum(line_total) as lines from purchase_items where purchase_id = pu.id) tot
+            where pu.supplier_id = $1 and pr.status = 'verified' and pu.status not in ('draft', 'cancelled')
+              and ($2::uuid[] is null or pu.branch_id = any($2))
+            group by pr.id, pu.id, b.name, tot.lines
+         ) receipts
        union all
        select pm.payment_date::date, case when pm.direction = 'out' then 'payment' else 'refund' end, coalesce(pm.reference, pm.method),
               coalesce(pm.notes, ''), case when pm.direction = 'in' then pm.amount else 0 end, case when pm.direction = 'out' then pm.amount else 0 end,

@@ -8,6 +8,7 @@ import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { receivedValueSql } from '../../services/ledger.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import {
   assertPurchasableProducts, assertSupplierForBranch, calculatePurchase, createReceipt, insertPurchase, insertPurchaseLines, verifyReceipt,
@@ -40,7 +41,9 @@ const purchaseSchema = z.object({
 
 const PURCHASE_SELECT = `
   p.*, b.name as branch_name, b.code as branch_code, s.name as supplier_name, u.full_name as created_by_name,
-  greatest(p.total_amount - p.paid_amount, 0) as balance_due,
+  ${receivedValueSql('p')} as received_value,
+  -- Only verified (received) goods are payable; an order with nothing received has no balance due yet.
+  greatest(${receivedValueSql('p')} - p.paid_amount, 0) as balance_due,
   (select count(*)::int from purchase_items pi where pi.purchase_id = p.id) as item_count,
   (select coalesce(sum(pi.quantity), 0)::int from purchase_items pi where pi.purchase_id = p.id) as ordered_quantity,
   (select coalesce(sum(pi.received_quantity), 0)::int from purchase_items pi where pi.purchase_id = p.id) as received_quantity,
@@ -84,7 +87,7 @@ router.get('/', requirePermission('purchases.view'), async (req, res) => {
     `select count(*) filter (where status in ('ordered', 'partially_received'))::int as pending_count,
             count(*) filter (where status = 'received')::int as received_count,
             coalesce(sum(total_amount) filter (where status not in ('draft', 'cancelled')), 0) as total_value,
-            coalesce(sum(greatest(total_amount - paid_amount, 0)) filter (where status not in ('draft', 'cancelled')), 0) as outstanding,
+            coalesce(sum(greatest(${receivedValueSql('p')} - paid_amount, 0)) filter (where status not in ('draft', 'cancelled')), 0) as outstanding,
             (select count(*)::int from purchase_receipts pr where pr.status = 'pending' and ($1::uuid[] is null or pr.branch_id = any($1))) as awaiting_verification
        from purchases p where ($1::uuid[] is null or p.branch_id = any($1))
         and ($2::date is null or p.purchase_date >= $2) and ($3::date is null or p.purchase_date <= $3)`,

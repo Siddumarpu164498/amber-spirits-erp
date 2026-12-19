@@ -207,6 +207,26 @@ export interface SaleDetail extends SaleListItem {
   returns: SaleReturn[]
   cheques: SaleCheque[]
   company: CompanyProfile
+  tax_summary: SaleTaxSummary
+}
+
+/** GST summary of a tax invoice, by rate; intra-state so tax is split equally into CGST and SGST. */
+export interface SaleTaxSummaryRow {
+  rate: number
+  taxable: number
+  cgst: number
+  sgst: number
+  tax: number
+  total: number
+}
+
+export interface SaleTaxSummary {
+  rows: SaleTaxSummaryRow[]
+  taxable: number
+  cgst: number
+  sgst: number
+  tax: number
+  total: number
 }
 
 export interface CashierOption {

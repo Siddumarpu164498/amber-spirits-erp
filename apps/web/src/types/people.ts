@@ -137,6 +137,8 @@ export interface DailyAttendance {
   date: string
   rows: DailyAttendanceRow[]
   summary: Record<string, number>
+  /** 'self' when the user may only see their own attendance (no attendance.update / employees.view). */
+  scope?: 'self' | 'branch'
 }
 
 export interface AttendanceRecord {

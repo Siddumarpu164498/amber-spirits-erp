@@ -3,7 +3,7 @@ import { query, queryOne } from '../../db/pool.js';
 import { resolveBranchFilter } from '../../lib/branchScope.js';
 import { addDays, businessToday, daysBetween, previousWindow, resolveDateRange } from '../../lib/dates.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
-import { hasPermission } from '../../services/access.service.js';
+import { canSeeCost, hasPermission } from '../../services/access.service.js';
 import {
   branchPerformance, financeSeries, financeTotals, outstandingBalances, salesMetrics,
 } from '../../services/finance.service.js';
@@ -188,7 +188,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res) => 
       // Stock at cost is purchase-price data: only finance and purchasing roles see it.
       inventory: inventory && {
         ...inventory,
-        stock_value: seeFinance || can('purchases.view') ? (inventory as { stock_value: number }).stock_value : null,
+        stock_value: canSeeCost(auth) ? (inventory as { stock_value: number }).stock_value : null,
         low_stock_items: lowStock,
       },
       products,

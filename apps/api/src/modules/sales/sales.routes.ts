@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { query, queryOne, withTransaction } from '../../db/pool.js';
+import { pool, query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
 import { resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
@@ -8,12 +8,12 @@ import { pagedQuery, round2 } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
-import { recomputeSale, recordPayment } from '../../services/ledger.service.js';
+import { customerAdvance, recomputeSale, recordPayment } from '../../services/ledger.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
 import { getBusinessRules, getCompanyProfile } from '../../services/settings.service.js';
 import { applyStockChanges } from '../../services/stock.service.js';
-import { calculateSale } from './sales.calc.js';
+import { calculateSale, gstSummary } from './sales.calc.js';
 import { assertWithinMrp, createSale, loadPricedProducts, prorate, SALE_PAYMENT_METHODS } from './sales.service.js';
 
 const router = Router();
@@ -232,6 +232,16 @@ router.get('/cashiers', requirePermission('sales.view'), async (req, res) => {
   res.json({ data: rows });
 });
 
+/** Unallocated advance a customer has paid; the POS applies it automatically to their next credit sale. */
+router.get('/customer-advance/:customerId', requirePermission('sales.create'), async (req, res) => {
+  const auth = getAuth(req);
+  const customerId = parse(uuidParam, req.params.customerId);
+  const customer = await queryOne<{ branch_id: string }>(`select branch_id from customers where id = $1`, [customerId]);
+  if (!customer) throw notFound('Customer not found');
+  assertBranchAccess(auth, customer.branch_id);
+  res.json({ data: { customer_id: customerId, advance: await customerAdvance(pool, customerId) } });
+});
+
 async function loadSale(id: string) {
   const sale = await queryOne<{ id: string; branch_id: string }>(
     `select ${SALE_SELECT}, b.address_line as branch_address, b.city as branch_city, b.phone as branch_phone,
@@ -262,7 +272,8 @@ async function loadSale(id: string) {
     query(`select id, cheque_number, bank_name, cheque_date, amount, status from cheques where sale_id = $1`, [id]),
     getCompanyProfile(),
   ]);
-  return { ...sale, items, payments, returns, cheques, company };
+  const taxSummary = gstSummary(items as unknown as { tax_rate: number; tax_amount: number; line_total: number }[]);
+  return { ...sale, items, payments, returns, cheques, company, tax_summary: taxSummary };
 }
 
 router.get('/:id', requirePermission('sales.view'), async (req, res) => {
@@ -366,6 +377,16 @@ router.post('/:id/returns', requirePermission('sales.update'), async (req, res) 
     if (sale.status === 'void' || sale.status === 'returned') throw conflict(`This sale is already ${sale.status === 'void' ? 'cancelled' : 'fully returned'}`);
     if (rules.return_window_days !== null && sale.age_days > rules.return_window_days) {
       throw forbidden(`Returns are only accepted within ${rules.return_window_days} day(s) of the sale`);
+    }
+    // A cheque still in the bank's hands is booked at the full sale amount; refunding against it would
+    // leave the cheque un-clearable. Wait for it to clear (becomes a payment) or bounce first.
+    const pendingCheque = await queryOne<{ cheque_number: string }>(
+      `select cheque_number from cheques where sale_id = $1 and status in ('received', 'deposited') order by created_at limit 1`,
+      [id],
+      client,
+    );
+    if (pendingCheque) {
+      throw conflict(`Wait until cheque #${pendingCheque.cheque_number} clears or bounces before returning items`);
     }
 
     const lines = await query<{ id: string; product_id: string; quantity: number; returned_quantity: number; line_total: number; tax_amount: number; unit_cost: number }>(

@@ -122,6 +122,7 @@ export function SuppliersPage() {
             <p className={`tabular-nums font-medium ${row.balance > 0 ? 'text-wine-700 dark:text-wine-300' : ''}`}>
               {money(row.balance)}
             </p>
+            {row.balance < 0 && <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Advance paid</p>}
             {row.last_purchase_date && (
               <p className="text-[11px] text-zinc-500">Last {formatDate(row.last_purchase_date)}</p>
             )}

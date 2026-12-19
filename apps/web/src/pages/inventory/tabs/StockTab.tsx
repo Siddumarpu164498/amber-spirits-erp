@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Feedback'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { useListQuery } from '@/hooks/useListQuery'
 import { errorMessage } from '@/lib/api'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -22,6 +23,7 @@ import type { InventoryItem, StockStatus } from '@/types/inventory'
 
 export function StockTab({ forcedStatus, onUpdated }: { forcedStatus?: StockStatus; onUpdated?: () => void }) {
   const { can } = useAuth()
+  const seeCost = useCanSeeCost()
   const toast = useToast()
   const [status, setStatus] = useState<StockStatus | ''>(forcedStatus ?? '')
   const [categoryId, setCategoryId] = useState('')
@@ -185,7 +187,7 @@ export function StockTab({ forcedStatus, onUpdated }: { forcedStatus?: StockStat
               { key: 'damaged', header: 'Damaged', value: (r) => r.damaged },
               { key: 'qty', header: 'Current', value: (r) => r.quantity },
               { key: 'reorder', header: 'Min level', value: (r) => r.reorder_level },
-              { key: 'cost', header: 'Cost value', value: (r) => r.cost_value },
+              ...(seeCost ? [{ key: 'cost', header: 'Cost value', value: (r: InventoryItem) => r.cost_value ?? '' }] : []),
               { key: 'status', header: 'Status', value: (r) => r.stock_status },
             ]}
             load={async () => {
@@ -249,7 +251,7 @@ export function StockTab({ forcedStatus, onUpdated }: { forcedStatus?: StockStat
       )}
 
       <DataTable
-        columns={columns}
+        columns={seeCost ? columns : columns.filter((c) => c.key !== 'cost')}
         rows={stock.data?.data}
         rowKey={(r) => r.id}
         loading={stock.loading}

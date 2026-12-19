@@ -51,6 +51,8 @@ export function SaleDetailDrawer({ saleId, receiptFooter, onClose, onChanged }: 
   }, [saleId])
 
   if (!saleId) return null
+  // The server refuses returns while a cheque for this sale is still with the bank; say so up front.
+  const pendingCheque = sale?.cheques.find((c) => c.status === 'received' || c.status === 'deposited')
 
   return (
     <>
@@ -72,9 +74,22 @@ export function SaleDetailDrawer({ saleId, receiptFooter, onClose, onChanged }: 
                 </Button>
               )}
               {can('sales.update') && sale.status !== 'void' && sale.status !== 'returned' && sale.items.some((i) => i.returnable_quantity > 0) && (
-                <Button variant="outline" icon={<RotateCcw className="size-4" />} onClick={() => setReturnOpen(true)}>
-                  Return items
-                </Button>
+                <>
+                  {pendingCheque && (
+                    <p className="basis-full text-right text-xs text-amber-600 dark:text-amber-400" role="note">
+                      {returnBlockedMessage(pendingCheque.cheque_number)}
+                    </p>
+                  )}
+                  <Button
+                    variant="outline"
+                    icon={<RotateCcw className="size-4" />}
+                    disabled={!!pendingCheque}
+                    title={pendingCheque ? returnBlockedMessage(pendingCheque.cheque_number) : undefined}
+                    onClick={() => setReturnOpen(true)}
+                  >
+                    Return items
+                  </Button>
+                </>
               )}
               {can('sales.delete') && sale.status === 'completed' && (
                 <Button variant="danger" icon={<Ban className="size-4" />} onClick={() => setVoidOpen(true)}>
@@ -520,4 +535,8 @@ function VoidModal({
       </form>
     </Modal>
   )
+}
+
+function returnBlockedMessage(chequeNumber: string) {
+  return `Wait until cheque #${chequeNumber} clears or bounces before returning items`
 }

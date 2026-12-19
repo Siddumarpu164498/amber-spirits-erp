@@ -56,6 +56,7 @@ export const salesService = {
     return response.data
   },
 
+  customerAdvance: (customerId: string) => get<{ customer_id: string; advance: number }>(`/sales/customer-advance/${customerId}`),
   cashiers: (branchId?: string) => get<CashierOption[]>('/sales/cashiers', branchId ? { branch_id: branchId } : undefined),
 
   get: (id: string) => get<SaleDetail>(`/sales/${id}`),

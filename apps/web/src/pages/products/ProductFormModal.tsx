@@ -4,6 +4,7 @@ import { Checkbox, Input, Select, Switch, Textarea } from '@/components/ui/Field
 import { Modal } from '@/components/ui/Modal'
 import { useSession } from '@/context/AuthContext'
 import { useAsync } from '@/hooks/useAsync'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { ApiError, errorMessage } from '@/lib/api'
 import {
   BOTTLE_SIZES_ML,
@@ -54,7 +55,7 @@ function toForm(product: Product | ProductDetail | null): ProductInput {
     volume_ml: product.volume_ml,
     barcode: product.barcode ?? '',
     sku: product.sku,
-    cost_price: product.cost_price,
+    cost_price: product.cost_price ?? 0,
     selling_price: product.selling_price,
     mrp: product.mrp,
     tax_rate: product.tax_rate,
@@ -85,6 +86,7 @@ interface Props {
 
 export function ProductFormModal({ open, product, defaultParentId, onClose, onSaved }: Props) {
   const session = useSession()
+  const seeCost = useCanSeeCost()
   const [form, setForm] = useState<ProductInput>(emptyForm)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -374,16 +376,18 @@ export function ProductFormModal({ open, product, defaultParentId, onClose, onSa
         <section className="space-y-4">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Pricing</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
-              label="Purchase price"
-              type="number"
-              min={0}
-              step="0.01"
-              required
-              value={form.cost_price}
-              onChange={(e) => set('cost_price', Number(e.target.value) || 0)}
-              error={errors.cost_price}
-            />
+            {seeCost && (
+              <Input
+                label="Purchase price"
+                type="number"
+                min={0}
+                step="0.01"
+                required
+                value={form.cost_price}
+                onChange={(e) => set('cost_price', Number(e.target.value) || 0)}
+                error={errors.cost_price}
+              />
+            )}
             <Input
               label="Selling price"
               type="number"

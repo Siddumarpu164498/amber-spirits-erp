@@ -71,7 +71,14 @@ function timeLabel(value: string | null | undefined) {
   return formatDateTime(value)
 }
 
+/** Mirrors the API: the full branch register is for managers; everyone else sees only their own attendance. */
+function useSeesRegister() {
+  const { canAny } = useAuth()
+  return canAny('attendance.update', 'employees.view')
+}
+
 export function AttendancePage() {
+  const seesRegister = useSeesRegister()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') || 'today'
   const setTab = (id: string) => {
@@ -82,7 +89,10 @@ export function AttendancePage() {
 
   return (
     <>
-      <PageHeader title="Attendance" description="Daily register, leave requests and shift schedules." />
+      <PageHeader
+        title="Attendance"
+        description={seesRegister ? 'Daily register, leave requests and shift schedules.' : 'Your attendance, leave requests and shift schedules.'}
+      />
       <div className="mb-5">
         <Tabs tabs={TABS} active={tab} onChange={setTab} />
       </div>
@@ -233,7 +243,7 @@ function TodayTab() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      {daily.data?.scope !== 'self' && <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <MiniStat label="Total" value={formatNumber(summary?.total)} icon={<CalendarCheck />} loading={daily.loading && !summary} />
         {MARK_STATUSES.map((s) => (
           <MiniStat
@@ -245,7 +255,7 @@ function TodayTab() {
             loading={daily.loading && !summary}
           />
         ))}
-      </div>
+      </div>}
 
       <Card>
         <FilterBar
@@ -277,7 +287,11 @@ function TodayTab() {
             <Skeleton className="h-10 w-full" />
           </div>
         ) : !daily.data?.rows.length ? (
-          <EmptyState icon={<CalendarCheck />} title="No staff for this date" description="Active employees for the selected branch appear here." />
+          daily.data?.scope === 'self' ? (
+            <EmptyState icon={<CalendarCheck />} title="No attendance to show" description="Your attendance appears here once your login is linked to an employee record." />
+          ) : (
+            <EmptyState icon={<CalendarCheck />} title="No staff for this date" description="Active employees for the selected branch appear here." />
+          )
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

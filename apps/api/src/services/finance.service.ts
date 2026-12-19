@@ -1,4 +1,5 @@
 import { query, queryOne } from '../db/pool.js';
+import { receivedValueSql } from './ledger.service.js';
 
 type BranchIds = string[] | null;
 
@@ -85,10 +86,10 @@ export async function outstandingBalances(branchIds: BranchIds) {
          where status <> 'void' and total_amount - refunded_amount - paid_amount > 0 and ($1::uuid[] is null or branch_id = any($1))) as receivables,
        (select count(*)::int from sales
          where status <> 'void' and total_amount - refunded_amount - paid_amount > 0 and ($1::uuid[] is null or branch_id = any($1))) as receivable_bills,
-       (select coalesce(sum(total_amount - paid_amount), 0) from purchases
-         where status not in ('draft', 'cancelled') and total_amount - paid_amount > 0 and ($1::uuid[] is null or branch_id = any($1))) as payables,
-       (select count(*)::int from purchases
-         where status not in ('draft', 'cancelled') and total_amount - paid_amount > 0 and ($1::uuid[] is null or branch_id = any($1))) as payable_bills,
+       (select coalesce(sum(${receivedValueSql('pu')} - pu.paid_amount), 0) from purchases pu
+         where pu.status not in ('draft', 'cancelled') and ${receivedValueSql('pu')} - pu.paid_amount > 0 and ($1::uuid[] is null or pu.branch_id = any($1))) as payables,
+       (select count(*)::int from purchases pu
+         where pu.status not in ('draft', 'cancelled') and ${receivedValueSql('pu')} - pu.paid_amount > 0 and ($1::uuid[] is null or pu.branch_id = any($1))) as payable_bills,
        (select coalesce(sum(amount), 0) from cheques where direction = 'received' and status in ('received', 'deposited') and ($1::uuid[] is null or branch_id = any($1))) as cheques_received_pending,
        (select count(*)::int from cheques where direction = 'received' and status in ('received', 'deposited') and ($1::uuid[] is null or branch_id = any($1))) as cheques_received_count,
        (select coalesce(sum(amount), 0) from cheques where direction = 'issued' and status in ('received', 'deposited') and ($1::uuid[] is null or branch_id = any($1))) as cheques_issued_pending,
@@ -98,14 +99,14 @@ export async function outstandingBalances(branchIds: BranchIds) {
   return row!;
 }
 
-/** Supplier balances: opening balance + purchases − net payments (company-wide suppliers appear for every branch). */
+/** Supplier balances: opening balance + received goods value − net payments (company-wide suppliers appear for every branch). */
 export async function supplierBalances(branchIds: BranchIds, limit = 10) {
   return query(
     `select s.id, s.name, s.phone, b.name as branch_name,
             s.opening_balance + coalesce(pu.total, 0) - coalesce(pa.paid, 0) as balance
        from suppliers s
        left join branches b on b.id = s.branch_id
-       left join lateral (select sum(total_amount) as total from purchases p
+       left join lateral (select sum(${receivedValueSql('p')}) as total from purchases p
                            where p.supplier_id = s.id and p.status not in ('draft', 'cancelled')
                              and ($1::uuid[] is null or p.branch_id = any($1))) pu on true
        left join lateral (select sum(case when direction = 'out' then amount else -amount end) as paid from payments p

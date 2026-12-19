@@ -2,12 +2,14 @@ import { Truck } from 'lucide-react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { Card } from '@/components/ui/Card'
 import { useAsync } from '@/hooks/useAsync'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { useBranchParam } from '@/hooks/useListQuery'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { inventoryService } from '@/services/inventory.service'
 import type { SupplierStockRow } from '@/types/inventory'
 
 export function SuppliersTab() {
+  const seeCost = useCanSeeCost()
   const branch = useBranchParam()
   const query = useAsync(() => inventoryService.bySupplier(branch), [branch.branch_id])
 
@@ -41,7 +43,7 @@ export function SuppliersTab() {
   return (
     <Card>
       <DataTable
-        columns={columns}
+        columns={seeCost ? columns : columns.filter((c) => c.key !== 'value')}
         rows={query.data ?? []}
         rowKey={(r) => `${r.supplier_id}-${r.product_id}`}
         loading={query.loading}

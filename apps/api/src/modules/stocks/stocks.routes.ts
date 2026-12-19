@@ -8,9 +8,10 @@ import { nullableText, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import {
-  COMPONENT_TYPES, CONTAINERS, GSTIN_PATTERN, PO_STATUSES, SIZE_CODES, SIZES, closingBalance, consumption, financialYear,
+  COMPONENT_TYPES, CONTAINERS, DEFAULT_AUTO_PO_SETTINGS, GSTIN_PATTERN, PO_STATUSES, SIZE_CODES, SIZES, closingBalance, consumption, financialYear,
   isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
 } from './stocks.calc.js';
+import { autoPoSettingsSchema, getAutoPoSettings, saveAutoPoSettings } from './stocks.settings.js';
 
 /**
  * Stocks: packaging stock ledger (PET / Glass), raw components, stock suppliers, purchase orders,
@@ -186,12 +187,15 @@ router.get('/packaging', requirePermission('stocks.view'), async (req, res) => {
   if (filters.unit_id) { params.push(filters.unit_id); where.push(`ps.unit_id = $${params.length}`); }
   if (filters.brand_id) { params.push(filters.brand_id); where.push(`ps.brand_id = $${params.length}`); }
   if (filters.container_type) { params.push(filters.container_type); where.push(`ps.container_type = $${params.length}`); }
-  const rows = await query<{ material_type: string; closing_balance: number }>(
-    `${PACKAGING_SELECT} ${where.length ? `where ${where.join(' and ')}` : ''}
-     order by u.branch_code, b.name, ps.container_type, ps.size_ml desc, ps.material_type`,
-    params,
-  );
-  res.json({ data: rows.map((r) => ({ ...r, is_low: isLowStock(r.material_type, r.closing_balance) })) });
+  const [rows, settings] = await Promise.all([
+    query<{ material_type: string; closing_balance: number }>(
+      `${PACKAGING_SELECT} ${where.length ? `where ${where.join(' and ')}` : ''}
+       order by u.branch_code, b.name, ps.container_type, ps.size_ml desc, ps.material_type`,
+      params,
+    ),
+    getAutoPoSettings(),
+  ]);
+  res.json({ data: rows.map((r) => ({ ...r, is_low: isLowStock(r.material_type, r.closing_balance, settings) })) });
 });
 
 const NEGATIVE_BALANCE = 'Utilised + wastage cannot exceed opening balance + receipts';
@@ -630,22 +634,39 @@ router.post('/production', requirePermission('stocks.create'), async (req, res) 
 // Summary + auto-PO agent
 // ---------------------------------------------------------------------------
 router.get('/summary', requirePermission('stocks.view'), async (_req, res) => {
-  const [packaging, raw, pos] = await Promise.all([
+  const [packaging, raw, pos, settings] = await Promise.all([
     query<{ material_type: string; closing_balance: number }>(`${PACKAGING_SELECT}`),
     query<{ closing_balance: number; reorder_level: number }>(`${RAW_SELECT}`),
     query<{ status: string; net_amount: number }>(`select status, net_amount from stk_purchase_orders`),
+    getAutoPoSettings(),
   ]);
   const open = pos.filter((p) => p.status === 'Issued' || p.status === 'Draft');
   res.json({
     data: {
       packaging_lines: packaging.length,
-      packaging_low: packaging.filter((p) => isLowStock(p.material_type, p.closing_balance)).length,
+      packaging_low: packaging.filter((p) => isLowStock(p.material_type, p.closing_balance, settings)).length,
       raw_components: raw.length,
       raw_low: raw.filter((r) => r.closing_balance <= r.reorder_level).length,
       open_pos: open.length,
       open_po_value: round2(open.reduce((a, p) => a + p.net_amount, 0)),
     },
   });
+});
+
+/** Auto-PO agent settings: low-stock thresholds, reorder quantities, indicative rates and GST. */
+router.get('/settings', requirePermission('stocks.view'), async (_req, res) => {
+  res.json({ data: await getAutoPoSettings(), defaults: DEFAULT_AUTO_PO_SETTINGS });
+});
+
+router.put('/settings', requirePermission('stocks.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const body = parse(autoPoSettingsSchema, req.body);
+  await withTransaction(async (client) => {
+    const before = await getAutoPoSettings(client);
+    await saveAutoPoSettings(body, auth.user.id, client);
+    await logActivity(req, { userId: auth.user.id, action: 'stocks.settings.updated', details: { from: before, to: body } }, client);
+  });
+  res.json({ data: body });
 });
 
 /**
@@ -658,6 +679,7 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
   const auth = getAuth(req);
   const result = await withTransaction(async (client) => {
     await client.query(`select pg_advisory_xact_lock(hashtext('stocks.auto_po_agent'))`);
+    const settings = await getAutoPoSettings(client);
     const lines = await query<{ id: string; unit_id: string; branch_code: string; brand_name: string; container_type: string; size_ml: number; material_type: string; closing_balance: number }>(
       `${PACKAGING_SELECT} where u.is_active and b.is_active`, [], client,
     );
@@ -688,9 +710,9 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
     const noSupplier: string[] = [];
     const indicative = new Set<string>();
     for (const row of lines) {
-      if (!isLowStock(row.material_type, row.closing_balance)) continue;
+      if (!isLowStock(row.material_type, row.closing_balance, settings)) continue;
       if (covered.has(row.id)) { skippedCovered += 1; continue; }
-      const planned = planLine(row, byCode, undefined);
+      const planned = planLine(row, byCode, undefined, settings);
       const supplier = planned.supplier;
       if (!supplier) { noSupplier.push(`${row.branch_code} ${row.brand_name} ${row.size_ml}ml ${row.material_type}`); continue; }
       const rate = lastRates.get(row.id) ?? planned.rate;
@@ -700,7 +722,7 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
       bucket.items.push({
         description: `${row.brand_name} - ${row.size_ml}ml (${row.container_type}) - ${row.material_type}`,
         hsn_code: supplier.hsn_code,
-        quantity: reorderQuantity(row.material_type),
+        quantity: reorderQuantity(row.material_type, settings),
         rate,
         packaging_id: row.id,
       });
@@ -713,7 +735,7 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
         supplierId: bucket.supplierId, unitId: bucket.unitId, poDate: businessToday(),
         subject: indicative.has(key) ? 'Auto-Replenishment Supply of Material - Reg (rates indicative: confirm before issuing)' : 'Auto-Replenishment Supply of Material - Reg',
         referenceNo: null, transport: 'By Road', deliverySchedule: 'Immediate', paymentTerms: bucket.terms, freight: 'Inclusive', gstTerms: 'Extra',
-        deliveryAt: 'Door Delivery', gstRate: 18, status: 'Draft', autoGenerated: true, userId: auth.user.id, items: bucket.items,
+        deliveryAt: 'Door Delivery', gstRate: settings.gst_rate, status: 'Draft', autoGenerated: true, userId: auth.user.id, items: bucket.items,
       });
       created.push({ po_number: po.poNumber, branch: bucket.branch, items: bucket.items.length, net_amount: po.net });
     }

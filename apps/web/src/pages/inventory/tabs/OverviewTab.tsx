@@ -15,6 +15,7 @@ import { humanize } from '@/components/data/Stats'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { EmptyState, ErrorState } from '@/components/ui/Feedback'
 import { useTheme } from '@/context/ThemeContext'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { formatCompactCurrency, formatCurrency, formatNumber } from '@/lib/format'
 import type { InventorySummary } from '@/types/inventory'
 import { PIE_COLORS } from './shared'
@@ -31,6 +32,7 @@ export function OverviewTab({
   onRetry: () => void
 }) {
   const { resolved } = useTheme()
+  const seeCost = useCanSeeCost()
   const dark = resolved === 'dark'
   const colors = {
     grid: dark ? '#3f3f46' : '#e4e4e7',
@@ -112,7 +114,7 @@ export function OverviewTab({
       </Card>
 
       <Card className="lg:col-span-2">
-        <CardHeader title="Category value" description="Cost vs retail by category" />
+        <CardHeader title="Category value" description={seeCost ? 'Cost vs retail by category' : 'Retail value by category'} />
         <div className="h-64 p-4 pt-0">
           {!byCategory.length && !loading ? (
             <EmptyState icon={<Package />} title="Nothing to chart" description="Assign categories to see value breakdown." />
@@ -142,7 +144,7 @@ export function OverviewTab({
                   contentStyle={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 12, color: colors.text }}
                   formatter={(value, name) => [formatCurrency(Number(value)), name === 'cost_value' ? 'Cost' : 'Retail']}
                 />
-                <Bar dataKey="cost_value" fill="#d4af37" radius={[4, 4, 0, 0]} maxBarSize={28} name="cost_value" />
+                {seeCost && <Bar dataKey="cost_value" fill="#d4af37" radius={[4, 4, 0, 0]} maxBarSize={28} name="cost_value" />}
                 <Bar dataKey="retail_value" fill="#d4af37" radius={[4, 4, 0, 0]} maxBarSize={28} name="retail_value" />
               </BarChart>
             </ResponsiveContainer>

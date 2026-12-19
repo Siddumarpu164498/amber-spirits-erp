@@ -151,3 +151,23 @@ Existing production data (branches, users, products, vehicles and the seeded `[T
 ## 6. Deployment
 
 Committed and pushed to `main`. GitHub Actions runs typecheck, lint, build and the PostgreSQL integration tests, then triggers both Render deploys. Migration 028 runs automatically when the API starts. The live verification result is recorded in the release notes for this commit.
+
+---
+
+## 7. Post-audit fixes before handover (20 Dec 2026)
+
+The larger items from section 5, fixed and verified per role:
+
+| Item | Fix |
+|---|---|
+| GST tax invoice | Printed invoice is now a **TAX INVOICE**: per-line HSN code and GST rate, CGST/SGST summary by rate, company legal name, address and **GSTIN from Settings → Business** (no hardcoded company data). **Fill in the GSTIN before go-live**; otherwise the invoice prints "GSTIN: not set". |
+| Customer advances | Advances (payments made when nothing was owed) are applied automatically to the customer's next credit sale. POS shows "Advance available". Cheque-paid advances are not auto-applied, so a later bounce stays reversible. |
+| Returns on cheque-paid sales | Refused with a clear message until the cheque clears or bounces. |
+| Cashier seeing cost price | Cost price and cost-based values are removed from Products and Inventory API responses, exports and screens for roles without finance or purchasing access. One shared `canSeeCost` rule is used everywhere. |
+| Supplier balances | Now count only **received and verified goods** minus payments, in supplier list/detail/ledger, purchases, finance payables, the dashboard, reports and the payment form. Payments above the received value are refused; payments made before delivery show as "Advance paid". |
+| Auto-PO settings | Thresholds, reorder quantities, rates and GST moved from code to an editable settings card on Stocks → Purchase orders. `/stocks?tab=po` now opens that tab. |
+| Attendance register | Only managers (`attendance.update` or `employees.view`) see the branch register and the attendance report. Other staff see only their own attendance. |
+
+Checks: typecheck ✅, lint 0 errors ✅, unit tests **51/51** ✅, production build ✅, migrations ✅, per-role API smoke test (5 roles) ✅, browser pass ✅. No new database migration was needed.
+
+**Still for later** (small items / new features): split payments, commission → payroll posting, material period approve/lock, production undo / close-short purchases, cost-sheet formula confirmation, lockout message detail, GPS ingest rate limit, cache caps.

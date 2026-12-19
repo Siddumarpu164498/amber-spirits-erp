@@ -70,6 +70,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
     ifsc_code: '',
   })
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const [advance, setAdvance] = useState<{ customerId: string; amount: number } | null>(null)
   const [customerQ, setCustomerQ] = useState('')
   const [customerHits, setCustomerHits] = useState<Customer[]>([])
   const [quickAddOpen, setQuickAddOpen] = useState(false)
@@ -123,6 +124,22 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
       cancelled = true
     }
   }, [branchId, debouncedQ, toast])
+
+  useEffect(() => {
+    if (!customer) return
+    let cancelled = false
+    void salesService
+      .customerAdvance(customer.id)
+      .then((row) => {
+        if (!cancelled) setAdvance({ customerId: row.customer_id, amount: row.advance })
+      })
+      .catch(() => {
+        if (!cancelled) setAdvance(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [customer])
 
   useEffect(() => {
     if (!branchId || !debouncedCustomer) {
@@ -205,7 +222,9 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
 
   const totals = serverTotals ?? localTotals
   const customerOutstanding = customer?.outstanding ?? 0
-  const availableCredit = customer ? Math.max(customer.credit_limit - customerOutstanding, 0) : 0
+  const customerAdvance = customer && advance?.customerId === customer.id ? advance.amount : 0
+  // An advance the customer already paid is applied to a credit sale before any credit is used.
+  const availableCredit = customer ? Math.max(customer.credit_limit - customerOutstanding, 0) + customerAdvance : 0
   const needsReference = paymentMethod === 'card' || paymentMethod === 'upi' || paymentMethod === 'bank_transfer'
 
   const addProduct = (product: ProductLookup, qty = 1) => {
@@ -543,6 +562,12 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
                     <p className="text-xs text-zinc-500">
                       Outstanding {formatCurrency(customerOutstanding)}
                       {customer.credit_limit > 0 ? ` · available ${formatCurrency(availableCredit)}` : ''}
+                    </p>
+                  )}
+                  {customerAdvance > 0 && (
+                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      Advance available: {formatCurrency(customerAdvance)}
+                      {paymentMethod === 'credit' ? ' · applied to this credit sale' : ' · used on credit sales'}
                     </p>
                   )}
                 </div>

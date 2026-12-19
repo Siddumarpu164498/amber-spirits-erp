@@ -103,3 +103,52 @@ export function mrpViolations(products: Iterable<PricedProduct>) {
   }
   return violations;
 }
+
+/**
+ * Plans how a customer's unallocated advance receipts settle a new invoice, oldest receipt first.
+ * `available` is the customer's net advance (receipts minus refunds of advances), which caps the total used.
+ */
+export function planAdvanceUse(receipts: { id: string; amount: number }[], available: number, due: number) {
+  const plan: { id: string; amount: number; whole: boolean }[] = [];
+  let left = round2(Math.max(0, Math.min(available, due)));
+  for (const receipt of receipts) {
+    if (left <= 0) break;
+    const part = round2(Math.min(left, receipt.amount));
+    if (part <= 0) continue;
+    plan.push({ id: receipt.id, amount: part, whole: part >= round2(receipt.amount) });
+    left = round2(left - part);
+  }
+  return plan;
+}
+
+export interface GstSummaryRow {
+  rate: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+  tax: number;
+  total: number;
+}
+
+/**
+ * GST summary for a tax invoice, grouped by rate. Intra-state supply: the tax is split equally into CGST and
+ * SGST (SGST takes the odd paisa so the halves always add back to the charged tax).
+ */
+export function gstSummary(lines: { tax_rate: number; tax_amount: number; line_total: number }[]) {
+  const byRate = new Map<number, { taxable: number; tax: number }>();
+  for (const line of lines) {
+    const rate = Number(line.tax_rate) || 0;
+    const entry = byRate.get(rate) ?? { taxable: 0, tax: 0 };
+    entry.tax = round2(entry.tax + line.tax_amount);
+    entry.taxable = round2(entry.taxable + line.line_total - line.tax_amount);
+    byRate.set(rate, entry);
+  }
+  const rows: GstSummaryRow[] = [...byRate.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rate, { taxable, tax }]) => {
+      const cgst = round2(Math.floor(tax * 50 + 1e-6) / 100);
+      return { rate, taxable, cgst, sgst: round2(tax - cgst), tax, total: round2(taxable + tax) };
+    });
+  const sum = (key: keyof GstSummaryRow) => round2(rows.reduce((acc, row) => acc + row[key], 0));
+  return { rows, taxable: sum('taxable'), cgst: sum('cgst'), sgst: sum('sgst'), tax: sum('tax'), total: sum('total') };
+}

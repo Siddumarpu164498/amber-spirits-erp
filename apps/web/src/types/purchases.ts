@@ -47,6 +47,8 @@ export interface PurchaseListItem {
   branch_code: string
   supplier_name: string
   created_by_name: string | null
+  /** Value of verified (received) goods; only this is payable. */
+  received_value: number
   balance_due: number
   item_count: number
   ordered_quantity: number
@@ -203,6 +205,8 @@ export interface SupplierListItem {
   created_by: string | null
   branch_name: string | null
   purchases_total: number
+  /** Value of verified goods receipts: the balance is opening + received − paid. */
+  received_total: number
   paid_total: number
   last_purchase_date: string | null
   open_orders: number

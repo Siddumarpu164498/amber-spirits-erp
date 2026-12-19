@@ -9,6 +9,7 @@ import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedbac
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
+import { useCanSeeCost } from '@/hooks/useCanSeeCost'
 import { errorMessage } from '@/lib/api'
 import { cn, formatCurrency, formatNumber } from '@/lib/format'
 import { catalogService } from '@/services/catalog.service'
@@ -24,6 +25,7 @@ interface Props {
 
 export function ProductDetailDrawer({ productId, onClose, onEdit, onAddVariant, onChanged }: Props) {
   const { can } = useAuth()
+  const seeCost = useCanSeeCost()
   const toast = useToast()
   const detail = useAsync(() => catalogService.getProduct(productId!), [productId], !!productId)
   const canUpdate = can('products.update') || can('inventory.update')
@@ -125,7 +127,7 @@ export function ProductDetailDrawer({ productId, onClose, onEdit, onAddVariant, 
                   </div>
                   <p className="text-zinc-600 dark:text-zinc-300">{product.brand || 'No brand'}</p>
                   <dl className="grid grid-cols-2 gap-2 pt-2">
-                    <Metric label="Cost" value={formatCurrency(product.cost_price)} />
+                    {seeCost && <Metric label="Cost" value={formatCurrency(product.cost_price)} />}
                     <Metric label="Selling" value={formatCurrency(product.selling_price)} />
                     <Metric label="MRP" value={product.mrp != null ? formatCurrency(product.mrp) : '—'} />
                     <Metric label="Tax" value={`${product.tax_rate}%${product.tax_inclusive ? ' incl.' : ''}`} />

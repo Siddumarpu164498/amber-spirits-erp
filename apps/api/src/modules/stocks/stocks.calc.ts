@@ -53,15 +53,46 @@ export function purchaseOrderTotals(items: { quantity: number; rate: number }[],
   return { lines, subtotal, gst, net: round2(subtotal + gst) };
 }
 
-export const LOW_STOCK_BOTTLES = 25_000;
-export const LOW_STOCK_CASES = 2_000;
-export const ORDER_BOTTLES = 50_000;
-export const ORDER_CASES = 3_000;
+/**
+ * Auto purchase-order agent settings (thresholds, reorder quantities, indicative rates, GST).
+ * Stored in the database (`website_settings` key `stock_auto_po`) and passed in, so the functions
+ * below stay pure. These defaults are the values the agent shipped with.
+ */
+export interface AutoPoSettings {
+  /** Bottles/caps/labels/monocartons below this many units are low. */
+  low_stock_bottles: number;
+  /** Cartons (CC boxes) below this many cases are low. */
+  low_stock_cases: number;
+  order_bottles: number;
+  order_cases: number;
+  /** GST % applied to auto-generated purchase orders. */
+  gst_rate: number;
+  /** Indicative rates (per unit), used only when the line has never been ordered before. */
+  rates: {
+    label_large: number;
+    label_small: number;
+    cap: number;
+    cc_box: number;
+    monocarton: number;
+    glass_bottle: number;
+    pet_bottle: number;
+  };
+}
 
-export const isLowStock = (material: string, balance: number) =>
-  balance < (isCaseMaterial(material) ? LOW_STOCK_CASES : LOW_STOCK_BOTTLES);
+export const DEFAULT_AUTO_PO_SETTINGS: AutoPoSettings = {
+  low_stock_bottles: 25_000,
+  low_stock_cases: 2_000,
+  order_bottles: 50_000,
+  order_cases: 3_000,
+  gst_rate: 18,
+  rates: { label_large: 0.57, label_small: 0.2, cap: 0.95, cc_box: 18.5, monocarton: 14, glass_bottle: 9.5, pet_bottle: 3.2 },
+};
 
-export const reorderQuantity = (material: string) => (isCaseMaterial(material) ? ORDER_CASES : ORDER_BOTTLES);
+export const isLowStock = (material: string, balance: number, settings: AutoPoSettings) =>
+  balance < (isCaseMaterial(material) ? settings.low_stock_cases : settings.low_stock_bottles);
+
+export const reorderQuantity = (material: string, settings: AutoPoSettings) =>
+  (isCaseMaterial(material) ? settings.order_cases : settings.order_bottles);
 
 export interface SupplierRef {
   id: string;
@@ -77,15 +108,17 @@ export function planLine(
   row: { material_type: string; container_type: string; size_ml: number },
   byCode: Map<string, SupplierRef>,
   fallback: SupplierRef | undefined,
+  settings: AutoPoSettings,
 ) {
   const m = row.material_type;
+  const r = settings.rates;
   let supplier: SupplierRef | undefined;
   let rate: number;
-  if (/label/i.test(m)) { supplier = byCode.get('Silver Prints'); rate = row.size_ml >= 750 ? 0.57 : 0.2; }
-  else if (/^caps?$/i.test(m)) { supplier = byCode.get('Alutop'); rate = 0.95; }
-  else if (isCaseMaterial(m)) { supplier = byCode.get('Eswar PrintnPack'); rate = 18.5; }
-  else if (/monocarton/i.test(m)) { supplier = byCode.get('Eswar PrintnPack'); rate = 14; }
-  else if (row.container_type === 'GLASS') { supplier = byCode.get('HSIL') ?? byCode.get('SV Enterprises'); rate = 9.5; }
-  else { supplier = byCode.get('Garden Poly') ?? byCode.get('HB POLY'); rate = 3.2; }
+  if (/label/i.test(m)) { supplier = byCode.get('Silver Prints'); rate = row.size_ml >= 750 ? r.label_large : r.label_small; }
+  else if (/^caps?$/i.test(m)) { supplier = byCode.get('Alutop'); rate = r.cap; }
+  else if (isCaseMaterial(m)) { supplier = byCode.get('Eswar PrintnPack'); rate = r.cc_box; }
+  else if (/monocarton/i.test(m)) { supplier = byCode.get('Eswar PrintnPack'); rate = r.monocarton; }
+  else if (row.container_type === 'GLASS') { supplier = byCode.get('HSIL') ?? byCode.get('SV Enterprises'); rate = r.glass_bottle; }
+  else { supplier = byCode.get('Garden Poly') ?? byCode.get('HB POLY'); rate = r.pet_bottle; }
   return { supplier: supplier ?? fallback, rate };
 }

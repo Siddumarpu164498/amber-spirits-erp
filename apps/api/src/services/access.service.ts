@@ -130,6 +130,24 @@ export function hasPermission(auth: AuthContext, permission: string) {
   return auth.user.role.code === 'super_admin' || auth.permissions.has(permission);
 }
 
+/** Permissions that open purchase-price data (cost price, stock at cost, COGS, margin). */
+export const COST_PERMISSIONS = ['finance.view', 'profit_loss.view', 'purchases.view'] as const;
+
+/** Cost / margin data is shown only to finance, P&L and purchasing roles (never to Sales or Drivers). */
+export function canSeeCost(auth: AuthContext) {
+  return COST_PERMISSIONS.some((permission) => hasPermission(auth, permission));
+}
+
+/** Blanks the given cost fields on each row for users who may not see cost. */
+export function redactCost<T extends Record<string, unknown>>(auth: AuthContext, rows: T[], keys: readonly string[]): T[] {
+  if (canSeeCost(auth)) return rows;
+  return rows.map((row) => {
+    const copy: Record<string, unknown> = { ...row };
+    for (const key of keys) if (key in copy) copy[key] = null;
+    return copy as T;
+  });
+}
+
 /** Public shape returned to the frontend by /auth/me and /auth/login. */
 export function serializeAuth(auth: AuthContext) {
   const permissions =

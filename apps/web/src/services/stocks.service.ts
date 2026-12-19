@@ -1,6 +1,7 @@
 import { get, send } from '@/lib/api'
 import type {
   AgentResult,
+  AutoPoSettings,
   PackagingInput,
   PackagingLine,
   PoStatus,
@@ -47,6 +48,8 @@ export const stocksService = {
     send<{ cases: number; bottles: number; packaging_lines_updated: number }>('post', '/stocks/production', body),
 
   runAgent: () => send<AgentResult>('post', '/stocks/agent/run'),
+  settings: () => get<AutoPoSettings>('/stocks/settings'),
+  saveSettings: (body: AutoPoSettings) => send<AutoPoSettings>('put', '/stocks/settings', body),
 
   saveUnit: (id: string | null, body: Omit<StockUnit, 'id' | 'is_active'>) =>
     id ? send<StockUnit>('put', `/stocks/units/${id}`, body) : send<StockUnit>('post', '/stocks/units', body),

@@ -197,8 +197,10 @@ export function SupplierDetailModal({
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: 'Balance owed', value: money(supplier.balance) },
-          { label: 'Purchases', value: money(supplier.purchases_total) },
+          supplier.balance < 0
+            ? { label: 'Advance paid', value: money(-supplier.balance) }
+            : { label: 'Balance owed', value: money(supplier.balance) },
+          { label: 'Goods received', value: money(supplier.received_total) },
           { label: 'Paid', value: money(supplier.paid_total) },
           { label: 'Open orders', value: String(supplier.open_orders) },
         ].map((stat) => (

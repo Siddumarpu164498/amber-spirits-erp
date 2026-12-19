@@ -9,7 +9,7 @@ import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/vali
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import {
-  issueReceipt, purchaseBalance, recomputePurchase, recomputeSale, recordPayment, saleBalance,
+  issueReceipt, purchaseBalance, receivedValueSql, recomputePurchase, recomputeSale, recordPayment, saleBalance,
 } from '../../services/ledger.service.js';
 
 const router = Router();
@@ -91,10 +91,10 @@ router.get('/open-documents', requirePermission('payments.create'), async (req, 
       [filters.branch_id, filters.customer_id ?? null],
     ),
     query(
-      `select p.id, p.purchase_number, p.purchase_date, p.total_amount, p.paid_amount, greatest(p.total_amount - p.paid_amount, 0) as balance,
+      `select p.id, p.purchase_number, p.purchase_date, p.total_amount, p.paid_amount, greatest(${receivedValueSql('p')} - p.paid_amount, 0) as balance,
               s.name as supplier_name, p.supplier_id
          from purchases p join suppliers s on s.id = p.supplier_id
-        where p.branch_id = $1 and p.status not in ('draft', 'cancelled') and p.total_amount - p.paid_amount > 0
+        where p.branch_id = $1 and p.status not in ('draft', 'cancelled') and ${receivedValueSql('p')} - p.paid_amount > 0
           and ($2::uuid is null or p.supplier_id = $2)
         order by p.purchase_date limit 200`,
       [filters.branch_id, filters.supplier_id ?? null],

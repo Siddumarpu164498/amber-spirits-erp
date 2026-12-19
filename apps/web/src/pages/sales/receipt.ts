@@ -2,52 +2,85 @@ import { escapeHtml, printHtml } from '@/lib/export'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import type { SaleDetail } from '@/types/sales'
 
-/** Thermal-style receipt / invoice print for a loaded sale. */
+const money = (n: number) => formatCurrency(n).replace(/₹/g, 'Rs. ')
+const pct = (n: number) => `${Number(n.toFixed(2))}%`
+
+/** GST tax invoice / receipt print for a loaded sale. Company details come from Settings → Business. */
 export function printSaleReceipt(sale: SaleDetail, footer?: string | null) {
   const company = sale.company
-  const companyName = company.name || company.legal_name || 'Amber Spirits Pvt. Ltd.'
+  const tradeName = company.name || company.legal_name || sale.branch_name
+  const legalName = company.legal_name && company.legal_name !== tradeName ? company.legal_name : null
   const lines = sale.items
     .map((item) => {
       const name = escapeHtml(item.product_name)
-      const qty = item.quantity
-      const total = formatCurrency(item.line_total).replace(/₹/g, 'Rs. ')
+      const meta = [item.sku, item.hsn_code ? `HSN ${item.hsn_code}` : 'HSN —', `GST ${pct(item.tax_rate)}`]
+        .filter(Boolean)
+        .map((part) => escapeHtml(String(part)))
+        .join(' · ')
       return `<tr>
-        <td>${name}${item.sku ? `<div class="muted">${escapeHtml(item.sku)}</div>` : ''}</td>
-        <td class="r">${qty}</td>
-        <td class="r">${total}</td>
+        <td>${name}<div class="muted">${meta}</div></td>
+        <td class="r">${item.quantity}</td>
+        <td class="r">${money(item.unit_price)}</td>
+        <td class="r">${money(item.line_total)}</td>
       </tr>`
     })
     .join('')
+
+  const tax = sale.tax_summary
+  const taxRows = (tax?.rows ?? [])
+    .map(
+      (row) => `<tr>
+        <td>${pct(row.rate)}</td>
+        <td class="r">${money(row.taxable)}</td>
+        <td class="r">${money(row.cgst)}</td>
+        <td class="r">${money(row.sgst)}</td>
+        <td class="r">${money(row.total)}</td>
+      </tr>`,
+    )
+    .join('')
+  const taxTable = tax && tax.rows.length
+    ? `<div class="rule"></div>
+    <div class="center muted" style="margin-bottom:4px">GST summary (intra-state: CGST + SGST)</div>
+    <table class="tax">
+      <tr class="muted"><td>Rate</td><td class="r">Taxable</td><td class="r">CGST</td><td class="r">SGST</td><td class="r">Total</td></tr>
+      ${taxRows}
+      <tr class="tot"><td>Total</td><td class="r">${money(tax.taxable)}</td><td class="r">${money(tax.cgst)}</td><td class="r">${money(tax.sgst)}</td><td class="r">${money(tax.total)}</td></tr>
+    </table>`
+    : ''
 
   const payments = sale.payments
     .filter((p) => p.status !== 'void')
     .map(
       (p) =>
-        `<tr><td>${escapeHtml(p.method)}${p.reference ? ` · ${escapeHtml(p.reference)}` : ''}</td><td class="r">${formatCurrency(p.direction === 'out' ? -p.amount : p.amount).replace(/₹/g, 'Rs. ')}</td></tr>`,
+        `<tr><td>${escapeHtml(p.method)}${p.reference ? ` · ${escapeHtml(p.reference)}` : ''}</td><td class="r">${money(p.direction === 'out' ? -p.amount : p.amount)}</td></tr>`,
     )
     .join('')
 
   const cheques = sale.cheques
     .map(
       (c) =>
-        `<tr><td>Cheque #${escapeHtml(c.cheque_number)} · ${escapeHtml(c.bank_name)} (${escapeHtml(c.status)})</td><td class="r">${formatCurrency(c.amount).replace(/₹/g, 'Rs. ')}</td></tr>`,
+        `<tr><td>Cheque #${escapeHtml(c.cheque_number)} · ${escapeHtml(c.bank_name)} (${escapeHtml(c.status)})</td><td class="r">${money(c.amount)}</td></tr>`,
     )
     .join('')
 
-  printHtml(`Receipt ${sale.invoice_number}`, `
+  printHtml(`Tax invoice ${sale.invoice_number}`, `
     <style>
-      body{font-family:ui-monospace,Consolas,monospace;max-width:320px;margin:0 auto;font-size:12px}
+      body{font-family:ui-monospace,Consolas,monospace;max-width:380px;margin:0 auto;font-size:12px}
       h1{font-size:15px;text-align:center;margin:0 0 4px}
+      h2{font-size:12px;text-align:center;margin:6px 0 0;letter-spacing:.08em}
       .center{text-align:center}.muted{color:#71717a;font-size:10px}.r{text-align:right}
       table{width:100%;border-collapse:collapse} td{padding:3px 0;vertical-align:top}
+      table.tax td{padding:2px 0;font-size:10px}
       .rule{border-top:1px dashed #a1a1aa;margin:8px 0}
       .tot td{font-weight:700;padding-top:4px}
     </style>
-    <h1>${escapeHtml(companyName)}</h1>
+    <h1>${escapeHtml(tradeName)}</h1>
     <div class="center muted">
+      ${legalName ? `${escapeHtml(legalName)}<br/>` : ''}
       ${company.address ? `${escapeHtml(company.address)}<br/>` : ''}
       ${company.phone ? `Ph: ${escapeHtml(company.phone)}<br/>` : ''}
-      ${company.gstin ? `GSTIN: ${escapeHtml(company.gstin)}<br/>` : ''}
+      ${company.email ? `${escapeHtml(company.email)}<br/>` : ''}
+      ${company.gstin ? `<strong>GSTIN: ${escapeHtml(company.gstin)}</strong>` : 'GSTIN: not set (Settings → Business)'}
     </div>
     <div class="center" style="margin-top:6px">
       <strong>${escapeHtml(sale.branch_name)}</strong>
@@ -55,6 +88,7 @@ export function printSaleReceipt(sale: SaleDetail, footer?: string | null) {
       ${sale.branch_phone ? `<div class="muted">Ph: ${escapeHtml(sale.branch_phone)}</div>` : ''}
       ${sale.branch_license ? `<div class="muted">Licence: ${escapeHtml(sale.branch_license)}</div>` : ''}
     </div>
+    <h2>TAX INVOICE</h2>
     <div class="rule"></div>
     <table>
       <tr><td>Invoice</td><td class="r"><strong>${escapeHtml(sale.invoice_number)}</strong></td></tr>
@@ -65,18 +99,21 @@ export function printSaleReceipt(sale: SaleDetail, footer?: string | null) {
     </table>
     <div class="rule"></div>
     <table>
-      <tr class="muted"><td>Item</td><td class="r">Qty</td><td class="r">Amount</td></tr>
+      <tr class="muted"><td>Item</td><td class="r">Qty</td><td class="r">Rate</td><td class="r">Amount</td></tr>
       ${lines}
     </table>
+    ${taxTable}
     <div class="rule"></div>
     <table>
-      <tr><td>Subtotal</td><td class="r">${formatCurrency(sale.subtotal).replace(/₹/g, 'Rs. ')}</td></tr>
-      ${sale.discount_amount > 0 ? `<tr><td>Discount</td><td class="r">-${formatCurrency(sale.discount_amount).replace(/₹/g, 'Rs. ')}</td></tr>` : ''}
-      <tr><td>Tax</td><td class="r">${formatCurrency(sale.tax_amount).replace(/₹/g, 'Rs. ')}</td></tr>
-      <tr class="tot"><td>Total</td><td class="r">${formatCurrency(sale.total_amount).replace(/₹/g, 'Rs. ')}</td></tr>
-      ${sale.refunded_amount > 0 ? `<tr><td>Refunded</td><td class="r">-${formatCurrency(sale.refunded_amount).replace(/₹/g, 'Rs. ')}</td></tr>` : ''}
-      <tr><td>Paid</td><td class="r">${formatCurrency(sale.paid_amount).replace(/₹/g, 'Rs. ')}</td></tr>
-      ${sale.balance_due > 0 ? `<tr class="tot"><td>Balance due</td><td class="r">${formatCurrency(sale.balance_due).replace(/₹/g, 'Rs. ')}</td></tr>` : ''}
+      <tr><td>Subtotal</td><td class="r">${money(sale.subtotal)}</td></tr>
+      ${sale.discount_amount > 0 ? `<tr><td>Discount</td><td class="r">-${money(sale.discount_amount)}</td></tr>` : ''}
+      ${tax ? `<tr><td>Taxable value</td><td class="r">${money(tax.taxable)}</td></tr>
+      <tr><td>CGST</td><td class="r">${money(tax.cgst)}</td></tr>
+      <tr><td>SGST</td><td class="r">${money(tax.sgst)}</td></tr>` : `<tr><td>Tax</td><td class="r">${money(sale.tax_amount)}</td></tr>`}
+      <tr class="tot"><td>Total</td><td class="r">${money(sale.total_amount)}</td></tr>
+      ${sale.refunded_amount > 0 ? `<tr><td>Refunded</td><td class="r">-${money(sale.refunded_amount)}</td></tr>` : ''}
+      <tr><td>Paid</td><td class="r">${money(sale.paid_amount)}</td></tr>
+      ${sale.balance_due > 0 ? `<tr class="tot"><td>Balance due</td><td class="r">${money(sale.balance_due)}</td></tr>` : ''}
     </table>
     ${(payments || cheques) ? `<div class="rule"></div><table>${payments}${cheques}</table>` : ''}
     ${sale.notes ? `<div class="rule"></div><div class="muted">Note: ${escapeHtml(sale.notes)}</div>` : ''}

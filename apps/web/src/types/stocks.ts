@@ -202,3 +202,21 @@ export interface AgentResult {
   /** Low-stock lines whose preferred supplier is missing or inactive (not ordered). */
   skipped_no_supplier: string[]
 }
+
+/** Auto purchase-order agent settings (GET/PUT /stocks/settings). */
+export interface AutoPoSettings {
+  low_stock_bottles: number
+  low_stock_cases: number
+  order_bottles: number
+  order_cases: number
+  gst_rate: number
+  rates: {
+    label_large: number
+    label_small: number
+    cap: number
+    cc_box: number
+    monocarton: number
+    glass_bottle: number
+    pet_bottle: number
+  }
+}

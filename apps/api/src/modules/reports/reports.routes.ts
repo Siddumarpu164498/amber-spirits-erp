@@ -7,7 +7,8 @@ import { forbidden } from '../../lib/errors.js';
 import { parse } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
-import { hasPermission } from '../../services/access.service.js';
+import { canSeeCost, hasPermission } from '../../services/access.service.js';
+import { receivedValueSql } from '../../services/ledger.service.js';
 import { profitAndLoss } from '../../services/finance.service.js';
 
 const router = Router();
@@ -153,7 +154,7 @@ const REPORTS: Record<string, ReportDef> = {
                  coalesce((select sum(case when direction = 'out' then amount else -amount end) from payments p where p.supplier_id = s.id and p.status = 'completed'
                             and ($1::uuid[] is null or p.branch_id = any($1)) and p.payment_date >= $2::date and p.payment_date < $3::date + 1), 0) as paid_in_period,
                  s.opening_balance
-                   + coalesce((select sum(total_amount) from purchases p where p.supplier_id = s.id and p.status not in ('draft', 'cancelled') and ($1::uuid[] is null or p.branch_id = any($1))), 0)
+                   + coalesce((select sum(${receivedValueSql('p')}) from purchases p where p.supplier_id = s.id and p.status not in ('draft', 'cancelled') and ($1::uuid[] is null or p.branch_id = any($1))), 0)
                    - coalesce((select sum(case when direction = 'out' then amount else -amount end) from payments p where p.supplier_id = s.id and p.status = 'completed' and ($1::uuid[] is null or p.branch_id = any($1))), 0) as outstanding,
                  s.status
             from suppliers s left join branches b on b.id = s.branch_id
@@ -178,7 +179,7 @@ const REPORTS: Record<string, ReportDef> = {
            where ($1::uuid[] is null or e.branch_id = any($1))`,
   },
   attendance: {
-    title: 'Attendance', group: 'People', permissions: ['reports.view', 'attendance.view'], orderBy: 'branch, name',
+    title: 'Attendance', group: 'People', permissions: ['reports.view', 'attendance.update', 'employees.view'], orderBy: 'branch, name',
     columns: [
       { key: 'employee_code', label: 'Code', type: 'text' }, { key: 'name', label: 'Name', type: 'text' }, { key: 'branch', label: 'Branch', type: 'text' },
       { key: 'present', label: 'Present', type: 'number', total: true }, { key: 'half_day', label: 'Half days', type: 'number', total: true },
@@ -340,7 +341,7 @@ router.get('/:type', requirePermission('reports.view'), async (req, res) => {
     res.locals.statement = statement;
   }
 
-  const seesCost = ['finance.view', 'profit_loss.view', 'purchases.view'].some((permission) => hasPermission(auth, permission));
+  const seesCost = canSeeCost(auth);
   const columns = def.columns.filter((column) => seesCost || !column.cost);
   // Search and output cover only the columns this user may see (hidden cost figures cannot be probed by searching).
   const searchable = columns.map((column) => `r.${column.key}::text`).join(`, `);

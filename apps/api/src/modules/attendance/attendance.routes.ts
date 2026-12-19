@@ -8,6 +8,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
+import { hasPermission } from '../../services/access.service.js';
 import { logActivity } from '../../services/activity.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 
@@ -26,6 +27,15 @@ async function loadEmployee(employeeId: string) {
 // ---------------------------------------------------------------------
 // Daily register and check-in / check-out
 // ---------------------------------------------------------------------
+
+/**
+ * The branch register (everyone's check-in times) is for managers: attendance.update or employees.view.
+ * Other attendance.view holders (e.g. Sales, Drivers) see only the employee record linked to their login.
+ * Returns the user id to restrict to, or null for the full register.
+ */
+function ownRecordsOnly(auth: ReturnType<typeof getAuth>) {
+  return hasPermission(auth, 'attendance.update') || hasPermission(auth, 'employees.view') ? null : auth.user.id;
+}
 
 router.get('/daily', requirePermission('attendance.view'), async (req, res) => {
   const auth = getAuth(req);
@@ -47,15 +57,16 @@ router.get('/daily', requirePermission('attendance.view'), async (req, res) => {
       where ($1::uuid[] is null or e.branch_id = any($1))
         and (e.status in ('active', 'on_leave') or a.id is not null)
         and (e.date_of_joining is null or e.date_of_joining <= $2)
+        and ($3::uuid is null or e.user_id = $3)
       order by b.name, e.full_name`,
-    [branchIds, day],
+    [branchIds, day, ownRecordsOnly(auth)],
   );
   const summary = (rows as Array<{ status: string | null }>).reduce<Record<string, number>>((acc, row) => {
     const key = row.status ?? 'unmarked';
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, { total: rows.length });
-  res.json({ data: { date: day, rows, summary } });
+  res.json({ data: { date: day, rows, summary, scope: ownRecordsOnly(auth) ? 'self' : 'branch' } });
 });
 
 const punchSchema = z.object({
@@ -204,9 +215,10 @@ router.get('/records', requirePermission('attendance.view'), async (req, res) =>
     from: `from attendance a join employees e on e.id = a.employee_id join branches b on b.id = a.branch_id
            left join shifts sh on sh.id = a.shift_id left join users u on u.id = a.recorded_by
            where ($1::uuid[] is null or a.branch_id = any($1)) and a.attendance_date between $2 and $3
-             and ($4::uuid is null or a.employee_id = $4) and ($5::text is null or a.status = $5)`,
+             and ($4::uuid is null or a.employee_id = $4) and ($5::text is null or a.status = $5)
+             and ($6::uuid is null or e.user_id = $6)`,
     orderBy: 'a.attendance_date desc, e.full_name',
-    params: [branchIds, range.from, range.to, filters.employee_id ?? null, filters.status ?? null],
+    params: [branchIds, range.from, range.to, filters.employee_id ?? null, filters.status ?? null, ownRecordsOnly(auth)],
     page: filters.page,
     pageSize: filters.pageSize,
   });
@@ -236,9 +248,10 @@ router.get('/monthly', requirePermission('attendance.view'), async (req, res) =>
        left join attendance a on a.employee_id = e.id and a.attendance_date between $2 and $3
       where ($1::uuid[] is null or e.branch_id = any($1))
         and (e.status in ('active', 'on_leave') or a.id is not null)
+        and ($4::uuid is null or e.user_id = $4)
       group by e.id, b.name
       order by b.name, e.full_name`,
-    [branchIds, start, end],
+    [branchIds, start, end, ownRecordsOnly(auth)],
   );
   res.json({ data: { month: start.slice(0, 7), from: start, to: end, days_in_month: Number(end.slice(8, 10)), rows } });
 });
@@ -255,8 +268,11 @@ router.get('/leaves', requirePermission('attendance.view'), async (req, res) => 
     status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(),
   }), req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
-  const params = [branchIds, filters.employee_id ?? null, filters.status ?? null];
-  const where = `where ($1::uuid[] is null or l.branch_id = any($1)) and ($2::uuid is null or l.employee_id = $2) and ($3::text is null or l.status = $3)`;
+  const self = ownRecordsOnly(auth);
+  const params = [branchIds, filters.employee_id ?? null, filters.status ?? null, self];
+  // Non-managers see their own leave requests (for themselves or filed by them) only.
+  const where = `where ($1::uuid[] is null or l.branch_id = any($1)) and ($2::uuid is null or l.employee_id = $2) and ($3::text is null or l.status = $3)
+                   and ($4::uuid is null or e.user_id = $4 or l.requested_by = $4)`;
   const [result, counts] = await Promise.all([
     pagedQuery({
       select: `l.*, e.full_name, e.employee_code, b.name as branch_name, au.full_name as decided_by_name, ru.full_name as requested_by_name,
@@ -268,7 +284,11 @@ router.get('/leaves', requirePermission('attendance.view'), async (req, res) => 
       page: filters.page,
       pageSize: filters.pageSize,
     }),
-    query(`select l.status, count(*)::int as count from employee_leaves l where ($1::uuid[] is null or l.branch_id = any($1)) group by 1`, [branchIds]),
+    query(
+      `select l.status, count(*)::int as count from employee_leaves l join employees e on e.id = l.employee_id
+        where ($1::uuid[] is null or l.branch_id = any($1)) and ($2::uuid is null or e.user_id = $2 or l.requested_by = $2) group by 1`,
+      [branchIds, self],
+    ),
   ]);
   res.json({ ...result, counts });
 });

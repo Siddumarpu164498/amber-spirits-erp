@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { calculateSale, mrpViolations, unitPriceWithTax, type PricedProduct } from '../../src/modules/sales/sales.calc.js';
+import { calculateSale, gstSummary, mrpViolations, planAdvanceUse, unitPriceWithTax, type PricedProduct } from '../../src/modules/sales/sales.calc.js';
 
 const product = (id: string, price: number, tax: number, inclusive: boolean, cost = 0): PricedProduct => ({
   id, name: id, selling_price: price, cost_price: cost, tax_rate: tax, tax_inclusive: inclusive,
@@ -68,5 +68,56 @@ describe('MRP cap', () => {
 
   it('ignores products without an MRP', () => {
     assert.equal(mrpViolations([withMrp(999, 28, false, null), withMrp(999, 28, false, 0)]).length, 0);
+  });
+});
+
+describe('planAdvanceUse', () => {
+  const receipts = [{ id: 'a', amount: 300 }, { id: 'b', amount: 500 }];
+
+  it('uses advances oldest first and splits the last one', () => {
+    assert.deepEqual(planAdvanceUse(receipts, 800, 450), [
+      { id: 'a', amount: 300, whole: true },
+      { id: 'b', amount: 150, whole: false },
+    ]);
+  });
+
+  it('never uses more than the net advance or the amount due', () => {
+    assert.deepEqual(planAdvanceUse(receipts, 200, 450), [{ id: 'a', amount: 200, whole: false }]);
+    assert.deepEqual(planAdvanceUse(receipts, 800, 100.555).map((p) => p.amount), [100.56]);
+    assert.deepEqual(planAdvanceUse(receipts, 0, 450), []);
+    assert.deepEqual(planAdvanceUse(receipts, 800, 0), []);
+  });
+
+  it('consumes every receipt whole when the invoice exceeds the advance', () => {
+    assert.deepEqual(planAdvanceUse(receipts, 800, 1000).map((p) => p.whole), [true, true]);
+  });
+});
+
+describe('gstSummary', () => {
+  it('groups by rate and splits tax into equal CGST and SGST halves', () => {
+    const s = gstSummary([
+      { tax_rate: 18, tax_amount: 54, line_total: 354 },
+      { tax_rate: 18, tax_amount: 18, line_total: 118 },
+      { tax_rate: 5, tax_amount: 5, line_total: 105 },
+    ]);
+    assert.deepEqual(s.rows, [
+      { rate: 5, taxable: 100, cgst: 2.5, sgst: 2.5, tax: 5, total: 105 },
+      { rate: 18, taxable: 400, cgst: 36, sgst: 36, tax: 72, total: 472 },
+    ]);
+    assert.equal(s.taxable, 500);
+    assert.equal(s.tax, 77);
+    assert.equal(s.total, 577);
+  });
+
+  it('keeps the halves summing to the charged tax when it has an odd paisa', () => {
+    const [row] = gstSummary([{ tax_rate: 28, tax_amount: 10.01, line_total: 45.76 }]).rows;
+    assert.equal(row!.cgst, 5);
+    assert.equal(row!.sgst, 5.01);
+    assert.equal(row!.taxable, 35.75);
+  });
+
+  it('handles zero-rated lines', () => {
+    const s = gstSummary([{ tax_rate: 0, tax_amount: 0, line_total: 250 }]);
+    assert.deepEqual(s.rows, [{ rate: 0, taxable: 250, cgst: 0, sgst: 0, tax: 0, total: 250 }]);
   });
 });
