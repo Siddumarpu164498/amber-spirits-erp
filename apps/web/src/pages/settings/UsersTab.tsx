@@ -4,8 +4,9 @@ import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input, Select } from '@/components/ui/Field'
-import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
-import { Avatar, Dropdown, MenuItem, Pagination } from '@/components/ui/Misc'
+import { DataTable, type Column } from '@/components/data/DataTable'
+import { Badge } from '@/components/ui/Feedback'
+import { Avatar, Dropdown, MenuItem } from '@/components/ui/Misc'
 import { useAuth, useSession } from '@/context/AuthContext'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
@@ -86,6 +87,94 @@ export function UsersTab() {
     setPage(1)
   }
 
+  const columns: Column<ManagedUser>[] = [
+    {
+      key: 'user',
+      header: 'User',
+      render: (user) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={user.full_name} src={user.avatar_url} size="sm" />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-zinc-900 dark:text-white">
+              {user.full_name} {user.id === session.user.id && <span className="text-xs text-zinc-400">(you)</span>}
+            </p>
+            <p className="truncate text-xs text-zinc-500">{user.email} · @{user.username}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      render: (user) => <Badge tone={user.role.scope === 'company' ? 'gold' : 'wine'}>{user.role.name}</Badge>,
+    },
+    {
+      key: 'branches',
+      header: 'Branches',
+      className: 'max-w-[220px] text-zinc-600 dark:text-zinc-300',
+      render: (user) =>
+        user.role.scope === 'company' ? (
+          <span className="text-zinc-500 italic">All branches</span>
+        ) : user.branches.length ? (
+          <span className="line-clamp-2">{user.branches.map((b) => b.name).join(', ')}</span>
+        ) : (
+          <span className="text-amber-600">None assigned</span>
+        ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (user) => (
+        <div className="flex flex-wrap gap-1.5">
+          <Badge tone={user.is_active ? 'success' : 'neutral'} dot>{user.is_active ? 'Active' : 'Inactive'}</Badge>
+          {isLocked(user) && <Badge tone="danger"><Lock className="size-3" /> Locked</Badge>}
+          {user.must_change_password && <Badge tone="warning">Temp password</Badge>}
+        </div>
+      ),
+    },
+    {
+      key: 'last_login',
+      header: 'Last sign-in',
+      className: 'text-zinc-500',
+      render: (user) => (
+        <>
+          {timeAgo(user.last_login_at)}
+          {user.active_sessions > 0 && <span className="block text-xs text-emerald-600">{user.active_sessions} active session(s)</span>}
+        </>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right',
+      render: (user) =>
+        canUpdate && manageable(user) ? (
+          <Dropdown
+            className="w-56"
+            trigger={({ toggle }) => (
+              <button onClick={toggle} className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/5" aria-label={`Actions for ${user.full_name}`}>
+                <MoreVertical className="size-4" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="py-1.5 text-left">
+                <MenuItem icon={<Pencil />} onClick={() => { close(); setFormUser(user); setFormOpen(true) }}>Edit details</MenuItem>
+                {canEditAccess && <MenuItem icon={<ShieldCheck />} onClick={() => { close(); setPermUser(user) }}>Module access</MenuItem>}
+                <MenuItem icon={<KeyRound />} onClick={() => { close(); setResetUser(user) }}>Reset password</MenuItem>
+                {isLocked(user) && <MenuItem icon={<Unlock />} onClick={() => { close(); void run(() => userService.unlock(user.id), 'Account unlocked') }}>Unlock account</MenuItem>}
+                {user.active_sessions > 0 && <MenuItem icon={<LogOut />} onClick={() => { close(); void revokeSessions(user) }}>Sign out everywhere</MenuItem>}
+                <div className="my-1 h-px bg-zinc-100 dark:bg-white/5" />
+                <MenuItem icon={<Power />} danger={user.is_active} onClick={() => { close(); void toggleStatus(user) }}>
+                  {user.is_active ? 'Deactivate' : 'Activate'}
+                </MenuItem>
+              </div>
+            )}
+          </Dropdown>
+        ) : null,
+    },
+  ]
+
   return (
     <Card>
       <div className="flex flex-col gap-3 border-b border-zinc-100 p-5 lg:flex-row lg:items-center dark:border-white/5">
@@ -112,99 +201,20 @@ export function UsersTab() {
         )}
       </div>
 
-      {error ? (
-        <ErrorState message={errorMessage(error)} onRetry={reload} />
-      ) : loading && !data ? (
-        <div className="space-y-3 p-5">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
-      ) : !data?.data.length ? (
-        <EmptyState
-          icon={<Users />}
-          title="No users found"
-          description={debounced || role || status || branchId ? 'Try adjusting your filters.' : 'Create accounts for your managers, accountants, cashiers and drivers.'}
-        />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr className="bg-zinc-50/60 text-left text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:bg-white/[0.02]">
-                <th className="px-5 py-3">User</th>
-                <th className="px-3 py-3">Role</th>
-                <th className="px-3 py-3">Branches</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-3 py-3">Last sign-in</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-white/5">
-              {data.data.map((user) => (
-                <tr key={user.id} className="transition hover:bg-zinc-50/60 dark:hover:bg-white/[0.02]">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={user.full_name} src={user.avatar_url} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-zinc-900 dark:text-white">
-                          {user.full_name} {user.id === session.user.id && <span className="text-xs text-zinc-400">(you)</span>}
-                        </p>
-                        <p className="truncate text-xs text-zinc-500">{user.email} · @{user.username}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <Badge tone={user.role.scope === 'company' ? 'gold' : 'wine'}>{user.role.name}</Badge>
-                  </td>
-                  <td className="max-w-[220px] px-3 py-3 text-zinc-600 dark:text-zinc-300">
-                    {user.role.scope === 'company' ? (
-                      <span className="text-zinc-500 italic">All branches</span>
-                    ) : user.branches.length ? (
-                      <span className="line-clamp-2">{user.branches.map((b) => b.name).join(', ')}</span>
-                    ) : (
-                      <span className="text-amber-600">None assigned</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge tone={user.is_active ? 'success' : 'neutral'} dot>{user.is_active ? 'Active' : 'Inactive'}</Badge>
-                      {isLocked(user) && <Badge tone="danger"><Lock className="size-3" /> Locked</Badge>}
-                      {user.must_change_password && <Badge tone="warning">Temp password</Badge>}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-zinc-500">
-                    {timeAgo(user.last_login_at)}
-                    {user.active_sessions > 0 && <span className="block text-xs text-emerald-600">{user.active_sessions} active session(s)</span>}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    {canUpdate && manageable(user) && (
-                      <Dropdown
-                        className="w-56"
-                        trigger={({ toggle }) => (
-                          <button onClick={toggle} className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/5" aria-label="User actions">
-                            <MoreVertical className="size-4" />
-                          </button>
-                        )}
-                      >
-                        {(close) => (
-                          <div className="py-1.5 text-left">
-                            <MenuItem icon={<Pencil />} onClick={() => { close(); setFormUser(user); setFormOpen(true) }}>Edit details</MenuItem>
-                            {canEditAccess && <MenuItem icon={<ShieldCheck />} onClick={() => { close(); setPermUser(user) }}>Module access</MenuItem>}
-                            <MenuItem icon={<KeyRound />} onClick={() => { close(); setResetUser(user) }}>Reset password</MenuItem>
-                            {isLocked(user) && <MenuItem icon={<Unlock />} onClick={() => { close(); void run(() => userService.unlock(user.id), 'Account unlocked') }}>Unlock account</MenuItem>}
-                            {user.active_sessions > 0 && <MenuItem icon={<LogOut />} onClick={() => { close(); void revokeSessions(user) }}>Sign out everywhere</MenuItem>}
-                            <div className="my-1 h-px bg-zinc-100 dark:bg-white/5" />
-                            <MenuItem icon={<Power />} danger={user.is_active} onClick={() => { close(); void toggleStatus(user) }}>
-                              {user.is_active ? 'Deactivate' : 'Activate'}
-                            </MenuItem>
-                          </div>
-                        )}
-                      </Dropdown>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data && <Pagination {...data.pagination} onChange={setPage} />}
+      <DataTable<ManagedUser>
+        rows={data?.data}
+        rowKey={(user) => user.id}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        columns={columns}
+        empty={{
+          icon: <Users />,
+          title: 'No users found',
+          description: debounced || role || status || branchId ? 'Try adjusting your filters.' : 'Create accounts for your managers, accountants, cashiers and drivers.',
+        }}
+        pagination={data ? { ...data.pagination, onChange: setPage } : undefined}
+      />
 
       <UserFormModal
         open={formOpen}

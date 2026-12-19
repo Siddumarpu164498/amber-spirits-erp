@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and shows the last-loaded shell when offline.
 // It never touches /api (live business data must always come from the server).
-const CACHE = 'amber-shell-v1';
+const CACHE = 'amber-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add('/')).then(() => self.skipWaiting()));
@@ -24,8 +24,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          // Only a good HTML shell may replace the offline copy (never an error page or a redirect).
+          if (res.ok && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('/', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/').then((r) => r ?? Response.error())),
@@ -33,8 +36,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed build assets: cache first (their names change when content changes).
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  // Hashed build assets: cache first (their names change when content changes). Icons are not hashed,
+  // so they always come from the network (with the browser's normal HTTP cache).
+  if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(request).then(
         (hit) => hit ?? fetch(request).then((res) => {

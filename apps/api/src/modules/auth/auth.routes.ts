@@ -94,6 +94,11 @@ router.get('/portals', async (_req, res) => {
   res.json({ data: portals });
 });
 
+/** Public sign-in policy, so the sign-in screen states the real lockout rules from configuration. */
+router.get('/policy', (_req, res) => {
+  res.json({ data: { maxFailedAttempts: MAX_FAILED_ATTEMPTS, lockMinutes: LOCK_MINUTES, resetLinkMinutes: RESET_TOKEN_MINUTES } });
+});
+
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Email or username is required').max(254),
   password: z.string().min(1, 'Password is required').max(128),
@@ -198,11 +203,22 @@ router.post('/login', loginLimiter, async (req, res) => {
   const token = generateToken();
   const ttlMs = env.SESSION_TTL_HOURS * 60 * 60 * 1000;
   await withTransaction(async (client) => {
-    await client.query(
+    const session = await queryOne<{ id: string }>(
       `insert into sessions (user_id, token_hash, ip_address, user_agent, expires_at)
-       values ($1, $2, $3, $4, now() + make_interval(secs => $5))`,
+       values ($1, $2, $3, $4, now() + make_interval(secs => $5)) returning id`,
       [user.id, sha256(token), clientIp(req), userAgent(req), ttlMs / 1000],
+      client,
     );
+    if (env.MAX_SESSIONS_PER_USER > 0) {
+      // Per-user device limit: keep the newest sessions, end the least recently used ones.
+      await client.query(
+        `update sessions set revoked_at = now()
+          where id in (select id from sessions
+                        where user_id = $1 and id <> $2 and revoked_at is null and expires_at > now()
+                        order by last_seen_at desc, created_at desc offset $3)`,
+        [user.id, session!.id, env.MAX_SESSIONS_PER_USER - 1],
+      );
+    }
     await client.query(
       `update users set failed_login_attempts = 0, locked_until = null, last_login_at = now() where id = $1`,
       [user.id],
@@ -252,7 +268,7 @@ router.post('/forgot-password', recoveryLimiter, async (req, res) => {
     const resetUrl = `${primaryClientOrigin}/reset-password?token=${encodeURIComponent(token)}`;
     // Sent in the background: a slow mail server must not delay the response, and equal response
     // times avoid revealing which accounts exist.
-    void sendPasswordResetEmail(user.email, user.full_name, resetUrl).catch((error) => {
+    void sendPasswordResetEmail(user.email, user.full_name, resetUrl, RESET_TOKEN_MINUTES).catch((error) => {
       console.error(`[mail] Password reset email to user ${user.id} failed:`, error instanceof Error ? error.message : error);
     });
     await logActivity(req, { userId: user.id, action: 'auth.password_reset_requested', entityType: 'user', entityId: user.id });

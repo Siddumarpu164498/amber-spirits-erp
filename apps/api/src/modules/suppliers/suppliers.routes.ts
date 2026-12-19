@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
-import { conflict, forbidden, notFound } from '../../lib/errors.js';
+import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, optionalPersonName, optionalPhone, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requireAnyPermission, requirePermission } from '../../middleware/auth.js';
@@ -15,7 +15,7 @@ const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const supplierSchema = z.object({
   branch_id: z.preprocess((v) => (v === '' || v === 'all' ? null : v), z.guid().nullable()),
-  name: z.string().trim().min(2, 'Supplier name is required').max(150),
+  name: z.string().trim().min(2, 'Supplier name is required').max(150).regex(/\p{L}/u, 'Supplier name must contain letters'),
   contact_person: optionalPersonName('Contact person', 120),
   phone: optionalPhone('Enter a valid contact number (digits only)'),
   email: z.preprocess((v) => (v === '' ? null : v), z.email('Enter a valid email').nullable().optional()),
@@ -144,6 +144,19 @@ router.get('/:id/ledger', requireAnyPermission('suppliers.view', 'payments.view'
   res.json({ data: { opening_balance: supplier.opening_balance, closing_balance: balance, entries: withBalance } });
 });
 
+/** A GSTIN identifies one supplier: refuse a second supplier with it in the same scope (branch or company-wide). */
+async function assertGstinFree(taxNumber: string | null | undefined, branchId: string | null, excludeId?: string) {
+  if (!taxNumber) return;
+  const clash = await queryOne<{ name: string }>(
+    `select name from suppliers
+      where upper(tax_number) = upper($1) and ($3::uuid is null or id <> $3)
+        and (branch_id is null or $2::uuid is null or branch_id = $2)
+      limit 1`,
+    [taxNumber, branchId, excludeId ?? null],
+  );
+  if (clash) throw new AppError(409, `GSTIN ${taxNumber} is already used by ${clash.name}`, 'CONFLICT', { tax_number: 'GSTIN already in use' });
+}
+
 function assertCanManage(auth: AuthContext, branchId: string | null) {
   if (branchId) assertBranchAccess(auth, branchId);
   else if (!auth.isCompanyWide) throw forbidden('Only company administrators can manage company-wide suppliers');
@@ -153,6 +166,7 @@ router.post('/', requirePermission('suppliers.create'), async (req, res) => {
   const auth = getAuth(req);
   const body = parse(supplierSchema, req.body);
   assertCanManage(auth, body.branch_id);
+  await assertGstinFree(body.tax_number, body.branch_id);
   const row = await queryOne<{ id: string }>(
     `insert into suppliers (branch_id, name, contact_person, phone, email, address, city, state, tax_number, license_number,
                             payment_terms_days, opening_balance, notes, status, created_by)
@@ -174,6 +188,7 @@ router.put('/:id', requirePermission('suppliers.update'), async (req, res) => {
   if (!existing) throw notFound('Supplier not found');
   assertCanManage(auth, existing.branch_id);
   assertCanManage(auth, body.branch_id);
+  await assertGstinFree(body.tax_number, body.branch_id, id);
   await query(
     `update suppliers set branch_id=$2, name=$3, contact_person=$4, phone=$5, email=$6, address=$7, city=$8, state=$9, tax_number=$10,
             license_number=$11, payment_terms_days=$12, opening_balance=$13, notes=$14, status=$15 where id = $1`,

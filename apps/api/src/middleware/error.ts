@@ -49,6 +49,13 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     return;
   }
 
+  // Client errors raised by Express/body-parser themselves (malformed URL escape, body too large, …).
+  const status = typeof error === 'object' && error !== null ? Number((error as { status?: unknown }).status) : NaN;
+  if (status >= 400 && status < 500) {
+    res.status(status).json({ error: { code: status === 413 ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST', message: status === 413 ? 'The request is too large' : 'The request could not be understood' } });
+    return;
+  }
+
   console.error(error);
   res.status(500).json({
     error: {

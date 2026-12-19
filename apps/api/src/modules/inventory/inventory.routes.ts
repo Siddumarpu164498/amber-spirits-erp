@@ -39,6 +39,9 @@ const MOVEMENT_TOTALS = `
     from stock_movements sm where sm.branch_id = bi.branch_id and sm.product_id = bi.product_id
   ) m on true`;
 
+/** Same rule as the product form (products.routes.ts). */
+const BARCODE_PATTERN = /^[0-9A-Za-z-]{4,40}$/;
+
 const STOCK_STATUS = `case when bi.quantity = 0 then 'out' when bi.quantity <= bi.reorder_level then 'low' else 'in_stock' end`;
 
 router.get('/', requirePermission('inventory.view'), async (req, res) => {
@@ -182,7 +185,7 @@ const adjustmentSchema = z.object({
   product_id: z.guid(),
   type: z.enum(['opening', 'adjustment', 'damage', 'expiry']),
   /** Positive for opening/damage/expiry; signed for adjustments. */
-  quantity: z.coerce.number().int().refine((value) => value !== 0, 'Quantity cannot be zero'),
+  quantity: z.coerce.number().int('Enter a whole number of units').max(1_000_000).min(-1_000_000).refine((value) => value !== 0, 'Quantity cannot be zero'),
   notes: nullableText(500),
 });
 
@@ -427,6 +430,10 @@ router.post('/audits/:id/items', requirePermission('inventory.update'), async (r
       await client.query(`update stock_audits set counted_by = coalesce(counted_by, $2) where id = $1`, [id, auth.user.id]);
     }
 
+    const productIds = [...new Set(body.items.map((item) => item.product_id))];
+    const known = await query<{ id: string }>(`select id from products where id = any($1)`, [productIds], client);
+    if (known.length !== productIds.length) throw badRequest('One of the products no longer exists');
+
     for (const item of body.items) {
       let systemQty = item.system_quantity;
       if (systemQty === undefined) {
@@ -522,6 +529,29 @@ router.post('/audits/:id/complete', requirePermission('inventory.update'), async
   res.json({ data: await loadAudit(id) });
 });
 
+router.post('/audits/:id/cancel', requirePermission('inventory.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const id = parse(uuidParam, req.params.id);
+  const { reason } = parse(z.object({ reason: z.string().trim().min(3, 'Give a reason').max(500) }), req.body);
+  await withTransaction(async (client) => {
+    const audit = await queryOne<{ branch_id: string; status: string; audit_number: string }>(
+      `select branch_id, status, audit_number from stock_audits where id = $1 for update`, [id], client,
+    );
+    if (!audit) throw notFound('Audit not found');
+    assertBranchAccess(auth, audit.branch_id);
+    if (audit.status === 'completed' || audit.status === 'cancelled') throw conflict(`This audit is already ${audit.status}`);
+    await client.query(
+      `update stock_audits set status = 'cancelled', reviewed_by = $2, notes = concat_ws(E'\n', notes, $3::text) where id = $1`,
+      [id, auth.user.id, `Cancelled: ${reason}`],
+    );
+    await logActivity(req, {
+      userId: auth.user.id, action: 'stock_audit.cancelled', entityType: 'stock_audit', entityId: id,
+      branchId: audit.branch_id, details: { number: audit.audit_number, reason },
+    }, client);
+  });
+  res.json({ data: await loadAudit(id) });
+});
+
 router.get('/reports/opening-closing', requirePermission('inventory.view'), async (req, res) => {
   const auth = getAuth(req);
   const filters = parse(z.object({
@@ -602,11 +632,19 @@ router.patch('/barcodes/:productId', requireAnyPermission('products.update', 'in
   const body = parse(z.object({
     barcode: z.preprocess(
       (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
-      z.string().trim().max(60).nullable(),
+      z.string().trim().regex(BARCODE_PATTERN, 'Barcode may contain 4-40 letters, digits or hyphens').nullable(),
     ),
   }), req.body);
   const existing = await queryOne<{ id: string; barcode: string | null }>(`select id, barcode from products where id = $1`, [productId]);
   if (!existing) throw notFound('Product not found');
+  if (!auth.isCompanyWide) {
+    // The barcode is part of the shared catalogue: branch staff may only change products stocked solely in their branches.
+    const outside = await queryOne<{ count: number }>(
+      `select count(*)::int as count from branch_inventory where product_id = $1 and not (branch_id = any($2))`,
+      [productId, auth.branches.map((b) => b.id)],
+    );
+    if (outside && outside.count > 0) throw forbidden('This product is shared with other branches. Ask a company administrator to change its barcode.');
+  }
   if (body.barcode) {
     const clash = await queryOne<{ id: string }>(
       `select id from products where barcode = $1 and id <> $2`, [body.barcode, productId],
@@ -646,8 +684,7 @@ router.patch('/:id', requireAnyPermission('inventory.update'), async (req, res) 
 });
 
 // ---------------------------------------------------------------------
-// Transfers: approve → dispatch (out) → receive/confirm (in)
-// Legacy: pending confirm still applies both out+in.
+// Transfers: approve → dispatch (out) → receive/confirm (in); cancelling in transit returns stock to the source.
 // ---------------------------------------------------------------------
 
 router.get('/transfer-destinations', requirePermission('inventory.view'), async (_req, res) => {
@@ -836,31 +873,21 @@ router.post('/transfers/:id/confirm', requirePermission('inventory.update'), asy
     );
     if (!transfer) throw notFound('Transfer not found');
     assertBranchAccess(auth, transfer.to_branch_id);
-    if (transfer.status !== 'pending' && transfer.status !== 'dispatched') {
-      throw conflict(`This transfer cannot be received (current: ${transfer.status})`);
+    // Stock only arrives after the source branch approved and dispatched it (it left the source on dispatch).
+    if (transfer.status !== 'dispatched') {
+      throw conflict(transfer.status === 'pending' || transfer.status === 'approved'
+        ? 'The source branch must approve and dispatch this transfer before it can be received'
+        : `This transfer cannot be received (current: ${transfer.status})`);
     }
     const items = await query<{ product_id: string; quantity: number; cost_price: number }>(
       `select i.product_id, i.quantity, p.cost_price from stock_transfer_items i join products p on p.id = i.product_id where i.transfer_id = $1`,
       [id],
       client,
     );
-
-    if (transfer.status === 'dispatched') {
-      // New workflow: stock already left source on dispatch — receive only.
-      await applyStockChanges(client, items.map((item) => ({
-        branchId: transfer.to_branch_id, productId: item.product_id, change: item.quantity, type: 'transfer_in' as const,
-        userId: auth.user.id, referenceType: 'stock_transfer', referenceId: id, notes: transfer.transfer_number, unitCost: item.cost_price,
-      })));
-    } else {
-      // Legacy: pending confirm still moves stock both ways in one step.
-      const changes = items.flatMap((item) => [
-        { branchId: transfer.from_branch_id, productId: item.product_id, change: -item.quantity, type: 'transfer_out' as const,
-          userId: auth.user.id, referenceType: 'stock_transfer', referenceId: id, notes: transfer.transfer_number, unitCost: item.cost_price },
-        { branchId: transfer.to_branch_id, productId: item.product_id, change: item.quantity, type: 'transfer_in' as const,
-          userId: auth.user.id, referenceType: 'stock_transfer', referenceId: id, notes: transfer.transfer_number, unitCost: item.cost_price },
-      ]);
-      await applyStockChanges(client, changes);
-    }
+    await applyStockChanges(client, items.map((item) => ({
+      branchId: transfer.to_branch_id, productId: item.product_id, change: item.quantity, type: 'transfer_in' as const,
+      userId: auth.user.id, referenceType: 'stock_transfer', referenceId: id, notes: transfer.transfer_number, unitCost: item.cost_price,
+    })));
 
     await client.query(
       `update branch_inventory set is_active = true where branch_id = $1 and product_id = any($2)`,
@@ -871,7 +898,7 @@ router.post('/transfers/:id/confirm', requirePermission('inventory.update'), asy
     );
     await logActivity(req, {
       userId: auth.user.id, action: 'stock_transfer.confirmed', entityType: 'stock_transfer', entityId: id,
-      branchId: transfer.to_branch_id, details: { number: transfer.transfer_number, items: items.length, mode: transfer.status },
+      branchId: transfer.to_branch_id, details: { number: transfer.transfer_number, items: items.length },
     }, client);
     await notifyAdminsAndBranch({
       type: 'success', title: 'Stock transfer received', message: `${transfer.transfer_number} was confirmed by the destination branch.`,
@@ -891,8 +918,22 @@ router.post('/transfers/:id/cancel', requirePermission('inventory.update'), asyn
     );
     if (!transfer) throw notFound('Transfer not found');
     if (!canAccessBranch(auth, transfer.from_branch_id) && !canAccessBranch(auth, transfer.to_branch_id)) throw forbidden();
-    if (transfer.status !== 'pending' && transfer.status !== 'approved') {
-      throw conflict(`Only pending or approved transfers can be cancelled (current: ${transfer.status})`);
+    if (!['pending', 'approved', 'dispatched'].includes(transfer.status)) {
+      throw conflict(`Only pending, approved or dispatched transfers can be cancelled (current: ${transfer.status})`);
+    }
+    if (transfer.status === 'dispatched') {
+      // In-transit stock never reached the destination: book it back into the source branch.
+      assertBranchAccess(auth, transfer.from_branch_id);
+      const items = await query<{ product_id: string; quantity: number; cost_price: number }>(
+        `select i.product_id, i.quantity, p.cost_price from stock_transfer_items i join products p on p.id = i.product_id where i.transfer_id = $1`,
+        [id],
+        client,
+      );
+      await applyStockChanges(client, items.map((item) => ({
+        branchId: transfer.from_branch_id, productId: item.product_id, change: item.quantity, type: 'transfer_in' as const,
+        userId: auth.user.id, referenceType: 'stock_transfer', referenceId: id,
+        notes: `${transfer.transfer_number} cancelled in transit — returned to source`, unitCost: item.cost_price,
+      })));
     }
     await client.query(
       `update stock_transfers set status = 'cancelled', cancelled_by = $2, cancelled_at = now(), cancel_reason = $3 where id = $1`,
@@ -900,7 +941,7 @@ router.post('/transfers/:id/cancel', requirePermission('inventory.update'), asyn
     );
     await logActivity(req, {
       userId: auth.user.id, action: 'stock_transfer.cancelled', entityType: 'stock_transfer', entityId: id,
-      branchId: transfer.from_branch_id, details: { number: transfer.transfer_number, reason },
+      branchId: transfer.from_branch_id, details: { number: transfer.transfer_number, reason, from_status: transfer.status },
     }, client);
   });
   res.json({ data: await loadTransfer(id) });

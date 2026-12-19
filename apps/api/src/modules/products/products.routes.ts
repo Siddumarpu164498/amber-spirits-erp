@@ -22,7 +22,7 @@ const optionalNumber = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' || v === undefined ? null : v), schema.nullable().optional());
 
 const productFields = {
-  name: z.string().trim().min(2, 'Product name is required').max(200),
+  name: z.string().trim().min(2, 'Product name is required').max(200).regex(/\p{L}/u, 'Product name must contain letters'),
   brand: nullableText(120),
   category_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   product_type: z.enum(PRODUCT_TYPES).default('wine'),
@@ -57,9 +57,13 @@ const brandSizeRules = <T extends { brand?: string | null; volume_ml?: number | 
   }
 };
 
-const priceRules = <T extends { selling_price: number; mrp?: number | null }>(value: T, ctx: z.RefinementCtx) => {
+/** Cost price ≤ selling price ≤ MRP (same rule as the Excel product import). */
+const priceRules = <T extends { cost_price: number; selling_price: number; mrp?: number | null }>(value: T, ctx: z.RefinementCtx) => {
   if (value.mrp != null && value.selling_price > value.mrp) {
     ctx.addIssue({ code: 'custom', path: ['selling_price'], message: 'Selling price cannot exceed the MRP' });
+  }
+  if (value.cost_price > value.selling_price) {
+    ctx.addIssue({ code: 'custom', path: ['cost_price'], message: 'Cost price cannot exceed the selling price' });
   }
 };
 
@@ -68,8 +72,8 @@ const createSchema = z
     ...productFields,
     parent_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
     branch_ids: z.array(z.guid()).max(500).default([]),
-    reorder_level: z.coerce.number().int().min(0).max(1_000_000).default(0),
-    opening_stock: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    reorder_level: z.coerce.number().int('Enter a whole number').min(0).max(1_000_000).default(0),
+    opening_stock: z.coerce.number().int('Enter a whole number of units').min(0).max(1_000_000).default(0),
   })
   .superRefine(priceRules)
   .superRefine(brandSizeRules);
@@ -532,6 +536,7 @@ router.post('/:id/image', requirePermission('products.update'), imageUpload.sing
   if (!req.file) throw badRequest('Choose an image to upload');
   const existing = await queryOne<{ image_url: string | null }>(`select image_url from products where id = $1`, [id]);
   if (!existing) throw notFound('Product not found');
+  await withTransaction((client) => assertCanEditProduct(client, auth, id));
   const { url } = await uploadImage(`products/${id}`, req.file);
   await query(`update products set image_url = $2 where id = $1`, [id, url]);
   await removeImageByUrl(existing.image_url).catch(() => undefined);
@@ -542,6 +547,7 @@ router.post('/:id/image', requirePermission('products.update'), imageUpload.sing
 router.delete('/:id/image', requirePermission('products.update'), async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
+  await withTransaction((client) => assertCanEditProduct(client, auth, id));
   const existing = await queryOne<{ image_url: string | null }>(`update products p set image_url = null from products old
      where p.id = $1 and old.id = p.id returning old.image_url`, [id]);
   if (!existing) throw notFound('Product not found');

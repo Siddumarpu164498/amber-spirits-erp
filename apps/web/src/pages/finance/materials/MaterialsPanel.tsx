@@ -16,6 +16,8 @@ import { formatNumber } from '@/lib/format'
 import { financeMaterialsService } from '@/services/finance-materials.service'
 import type { MaterialStockPeriod } from '@/types/finance-materials'
 import { FinanceRulesBanner } from '../FinanceRulesBanner'
+import { todayIso } from '../financeShared'
+import { FinanceRulesCard } from './FinanceRulesCard'
 import { seedAhwStockForPeriod } from './ahwStockSeed'
 import { MaterialStockStatement } from './MaterialStockStatement'
 import { statementShortDate } from './materialStatementTemplate'
@@ -29,11 +31,12 @@ export function MaterialsPanel() {
   const [activePeriodId, setActivePeriodId] = useState<string | null>(paramPeriod)
   const [registerOpen, setRegisterOpen] = useState(false)
   const [periodModal, setPeriodModal] = useState(false)
-  const [periodStart, setPeriodStart] = useState('2026-10-01')
-  const [periodEnd, setPeriodEnd] = useState('2026-10-31')
-  const [statementLabel, setStatementLabel] = useState(
-    'AMBER STOCK STATEMENT 01.10.2026 To 31.10.2026 S/L CONTI',
-  )
+  const [periodStart, setPeriodStart] = useState(() => monthBounds(todayIso()).start)
+  const [periodEnd, setPeriodEnd] = useState(() => monthBounds(todayIso()).end)
+  const [statementLabel, setStatementLabel] = useState(() => {
+    const { start, end } = monthBounds(todayIso())
+    return `AMBER STOCK STATEMENT ${statementShortDate(start)} To ${statementShortDate(end)}`
+  })
   const [brandSection, setBrandSection] = useState('AHW Whisky Stocks')
 
   const toast = useToast()
@@ -82,6 +85,10 @@ export function MaterialsPanel() {
       toast.error('Period end required', 'Choose the statement end date')
       return
     }
+    if (periodStart && periodStart > periodEnd) {
+      toast.error('Check the dates', 'The period start must be on or before the period end')
+      return
+    }
     try {
       const { id } = await financeMaterialsService.createPeriod({
         period_start: periodStart || null,
@@ -92,7 +99,6 @@ export function MaterialsPanel() {
       setPeriodModal(false)
       try {
         await seedAhwStockForPeriod(id)
-        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(`materials_awh_seeded_${id}`, '1')
       } catch (seedErr) {
         toast.error('Period created but template rows failed', errorMessage(seedErr))
       }
@@ -143,7 +149,7 @@ export function MaterialsPanel() {
         />
         <StatCard
           label="Unconfirmed rules"
-          value={dash.data?.data?.rules_unconfirmed != null ? formatNumber(dash.data.data.rules_unconfirmed) : '5'}
+          value={dash.data?.data?.rules_unconfirmed != null ? formatNumber(dash.data.data.rules_unconfirmed) : '—'}
           icon={<Boxes />}
           loading={dash.loading}
         />
@@ -206,6 +212,10 @@ export function MaterialsPanel() {
 
       <MaterialStockStatement periodId={activePeriodId} />
 
+      {can('settings.update') && rules.data ? (
+        <FinanceRulesCard rules={rules.data.data} modes={rules.data.modes} onChanged={() => { void rules.reload(); void dash.reload() }} />
+      ) : null}
+
       {registerOpen ? (
         <Card className="p-4">
           <h3 className="mb-3 text-sm font-semibold">Stock period register</h3>
@@ -234,6 +244,14 @@ export function MaterialsPanel() {
       </Modal>
     </div>
   )
+}
+
+/** First and last day of the month containing `date` (YYYY-MM-DD). */
+function monthBounds(date: string) {
+  const [year, month] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const mm = String(month).padStart(2, '0')
+  return { start: `${year}-${mm}-01`, end: `${year}-${mm}-${String(last).padStart(2, '0')}` }
 }
 
 function periodOptionLabel(p: MaterialStockPeriod) {

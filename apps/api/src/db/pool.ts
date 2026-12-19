@@ -24,6 +24,13 @@ export type QueryResultRow = Record<string, any>;
 
 const sslOptions = env.DATABASE_SSL ? { rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED } : undefined;
 
+/**
+ * Every session runs in the business timezone, so `$1::date` boundaries, `date_trunc('day', …)`,
+ * `current_date` and `::date` casts on timestamptz columns follow the business day (e.g. IST)
+ * instead of the server's UTC day. BUSINESS_TIMEZONE is validated as an IANA name in env.ts.
+ */
+const sessionOptions = `-c TimeZone=${env.BUSINESS_TIMEZONE}`;
+
 // ---------------------------------------------------------------------------
 // Result type parsing — identical for PostgreSQL (pg) and the embedded engine (PGlite).
 //
@@ -59,11 +66,14 @@ if (isExternalPostgres) {
     ssl: sslOptions,
     max: env.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
+    options: sessionOptions,
   });
   pgPoolInstance.on('error', (error) => console.error('PostgreSQL pool error:', error));
 } else {
   console.info('Using embedded development database at:', pgDataDir);
   pgliteInstance = new PGlite(pgDataDir, { parsers: pgliteParsers });
+  // PGlite runs statements in order on its single connection, so this applies before any other query.
+  void pgliteInstance.exec(`set time zone '${env.BUSINESS_TIMEZONE}'`);
 }
 
 // Unified client interface
@@ -130,6 +140,7 @@ export async function createMigrationConnection(): Promise<any> {
     const client = new pg.Client({
       connectionString: env.DATABASE_URL,
       ssl: sslOptions,
+      options: sessionOptions,
     });
     await client.connect();
     return client;

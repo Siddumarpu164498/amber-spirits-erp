@@ -7,6 +7,8 @@ export interface PricedProduct {
   cost_price: number;
   tax_rate: number;
   tax_inclusive: boolean;
+  /** Maximum retail price per unit, inclusive of all taxes (null when not printed). */
+  mrp?: number | null;
 }
 
 export interface CalculatedLine {
@@ -81,4 +83,23 @@ export function calculateSale(
     total: round2(lines.reduce((sum, line) => sum + line.lineTotal, 0)),
     cost: round2(lines.reduce((sum, line) => sum + line.unitCost * line.quantity, 0)),
   };
+}
+
+/** Price per unit the customer pays before any bill discount, including GST. */
+export function unitPriceWithTax(product: Pick<PricedProduct, 'selling_price' | 'tax_rate' | 'tax_inclusive'>) {
+  return product.tax_inclusive ? round2(product.selling_price) : round2(product.selling_price * (1 + product.tax_rate / 100));
+}
+
+/**
+ * Products whose GST-inclusive shelf price is above the printed MRP. MRP is inclusive of all taxes, so a
+ * tax-exclusive selling price below the MRP can still breach it once GST is added.
+ */
+export function mrpViolations(products: Iterable<PricedProduct>) {
+  const violations: { productId: string; name: string; price: number; mrp: number }[] = [];
+  for (const product of products) {
+    if (product.mrp == null || !(product.mrp > 0)) continue;
+    const price = unitPriceWithTax(product);
+    if (price > round2(product.mrp)) violations.push({ productId: product.id, name: product.name, price, mrp: round2(product.mrp) });
+  }
+  return violations;
 }

@@ -5,7 +5,8 @@ import { round2 } from '../../lib/paging.js';
 import { recordPayment } from '../../services/ledger.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
 import { applyStockChanges, type StockResult } from '../../services/stock.service.js';
-import { calculateSale, type PricedProduct, type SaleTotals } from './sales.calc.js';
+import { assertChequeNumberFree } from '../cheques/cheques.service.js';
+import { calculateSale, mrpViolations, type PricedProduct, type SaleTotals } from './sales.calc.js';
 
 export const SALE_PAYMENT_METHODS = ['cash', 'card', 'upi', 'bank_transfer', 'cheque', 'credit'] as const;
 export type SalePaymentMethod = (typeof SALE_PAYMENT_METHODS)[number];
@@ -36,11 +37,13 @@ export interface CreateSaleInput {
   importId?: string | null;
   /** Imports may choose not to touch stock (e.g. stock maintained separately). */
   updateStock?: boolean;
+  /** POS double-submit protection: one id per cart (see migration 028). */
+  clientRequestId?: string | null;
 }
 
 export async function loadPricedProducts(client: PoolClient, branchId: string, productIds: string[]) {
   const rows = await query<PricedProduct & { is_active: boolean; in_catalogue: boolean }>(
-    `select p.id, p.name, p.selling_price, p.cost_price, p.tax_rate, p.tax_inclusive, p.is_active,
+    `select p.id, p.name, p.selling_price, p.cost_price, p.tax_rate, p.tax_inclusive, p.mrp, p.is_active,
             coalesce(bi.is_active, false) as in_catalogue
        from products p left join branch_inventory bi on bi.product_id = p.id and bi.branch_id = $1
       where p.id = any($2)`,
@@ -72,6 +75,7 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
       throw conflict(`${product.name} is not available for sale at ${branch.name}`);
     }
   }
+  if (input.source !== 'excel') assertWithinMrp(items.map((item) => products.get(item.productId)!));
 
   const totals: SaleTotals = calculateSale(items, products, input.discountAmount);
 
@@ -80,6 +84,9 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
     customer = await queryOne(`select id, full_name, credit_limit, branch_id, status from customers where id = $1`, [input.customerId], client);
     if (!customer) throw badRequest('Customer not found');
     if (customer.status === 'blocked') throw conflict(`${customer.full_name} is blocked and cannot be billed`);
+    if (input.source !== 'excel' && customer.branch_id !== input.branchId) {
+      throw badRequest(`${customer.full_name} is a customer of another branch`, { customer_id: 'Select a customer of this branch' });
+    }
   }
   if (input.paymentMethod === 'credit') {
     if (!customer) throw badRequest('Select a customer for credit sales', { customer_id: 'Required for credit sales' });
@@ -98,17 +105,21 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
   if (input.paymentMethod === 'cheque' && !input.cheque) {
     throw badRequest('Enter the cheque details', { cheque: 'Cheque details are required' });
   }
+  if (input.paymentMethod === 'cheque' && input.cheque) {
+    await assertChequeNumberFree(client, { branchId: input.branchId, chequeNumber: input.cheque.cheque_number, bankName: input.cheque.bank_name });
+  }
 
   const invoiceNumber = input.invoiceNumber ?? (await nextDocumentNumber(client, input.branchId, 'INV'));
   const sale = await queryOne<{ id: string; sale_date: string }>(
     `insert into sales (branch_id, invoice_number, customer_id, cashier_user_id, sale_date, subtotal, discount_amount, tax_amount,
-                        total_amount, paid_amount, payment_status, payment_method, status, notes, cost_amount, source, import_id)
-     values ($1,$2,$3,$4,coalesce($5::timestamptz, now()),$6,$7,$8,$9,0,'unpaid',$10,'completed',$11,$12,$13,$14)
+                        total_amount, paid_amount, payment_status, payment_method, status, notes, cost_amount, source, import_id,
+                        client_request_id)
+     values ($1,$2,$3,$4,coalesce($5::timestamptz, now()),$6,$7,$8,$9,0,'unpaid',$10,'completed',$11,$12,$13,$14,$15)
      returning id, sale_date`,
     [
       input.branchId, invoiceNumber, customer?.id ?? null, input.userId, input.saleDate ?? null, totals.subtotal,
       totals.discount, totals.tax, totals.total, input.paymentMethod, input.notes ?? null, totals.cost,
-      input.source ?? 'pos', input.importId ?? null,
+      input.source ?? 'pos', input.importId ?? null, input.clientRequestId ?? null,
     ],
     client,
   );
@@ -139,7 +150,7 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
                             status, account_last4, ifsc_code, created_by)
        values ($1, 'received', $2, $3, $4, $5, $6, $7, $8, 'received', $9, $10, $11)`,
       [
-        input.branchId, input.cheque.cheque_number, input.cheque.bank_name, totals.total, input.cheque.cheque_date,
+        input.branchId, input.cheque.cheque_number, input.cheque.bank_name.trim(), totals.total, input.cheque.cheque_date,
         input.cheque.party_name || customer?.full_name || 'Walk-in customer', customer?.id ?? null, sale.id,
         input.cheque.account_last4 ?? null, input.cheque.ifsc_code ?? null, input.userId,
       ],
@@ -155,6 +166,17 @@ export async function createSale(client: PoolClient, input: CreateSaleInput) {
   }
 
   return { id: sale.id, invoiceNumber, totals, stock, receiptNumber, branchName: branch.name };
+}
+
+/** Rejects a cart containing products whose GST-inclusive price would exceed the printed MRP. */
+export function assertWithinMrp(products: PricedProduct[]) {
+  const [violation] = mrpViolations(products);
+  if (violation) {
+    throw conflict(
+      `${violation.name} would sell at ${violation.price.toFixed(2)} including GST, above its MRP of ${violation.mrp.toFixed(2)}. `
+        + 'Correct the selling price in Products before billing it.',
+    );
+  }
 }
 
 /** Prorates a sale line for a partial return, rounding to paise. */

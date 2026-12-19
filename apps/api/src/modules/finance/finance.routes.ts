@@ -2,10 +2,11 @@ import { Router } from 'express';
 import costSheetsRoutes from './cost-sheets.routes.js';
 import financeImportRoutes from './finance-import.routes.js';
 import materialsRoutes from './materials.routes.js';
+import { hasAtMostTwoDecimals } from './finance.calc.js';
 import { z } from 'zod';
 import { query, queryOne } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
-import { daysBetween, previousWindow, resolveDateRange } from '../../lib/dates.js';
+import { businessToday, daysBetween, previousWindow, resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
@@ -64,10 +65,12 @@ router.get('/profit-loss', requireAnyPermission('profit_loss.view', 'finance.vie
 
 const incomeSchema = z.object({
   branch_id: z.guid('Select a branch'),
-  category: z.string().trim().min(2, 'Enter a category').max(60),
+  category: z.string().trim().min(2, 'Enter a category').max(60)
+    .regex(/^[\p{L}\p{N}][\p{L}\p{N} &/().,'-]*$/u, 'Use letters, numbers, spaces and & / ( ) . , \' - only'),
   description: z.string().trim().min(3, 'Describe the income').max(500),
-  amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),
-  income_date: z.iso.date('Enter the date'),
+  amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999)
+    .refine(hasAtMostTwoDecimals, 'Use at most 2 decimal places'),
+  income_date: z.iso.date('Enter the date').refine((date) => date <= businessToday(), 'Income cannot be dated in the future'),
   payment_method: z.enum(['cash', 'card', 'upi', 'bank_transfer', 'cheque', 'other']),
   reference: nullableText(100),
 });

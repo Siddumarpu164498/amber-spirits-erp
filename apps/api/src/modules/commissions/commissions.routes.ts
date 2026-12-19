@@ -43,6 +43,15 @@ const TARGETS_SQL = `
     from sales_targets
    where period_start >= $2 and period_end <= $3 and ($1::uuid[] is null or branch_id = any($1))
    group by 1, 2, 3`;
+/**
+ * Leaderboard variant: a target (or commission period) counts when it starts inside the window, so the
+ * month in progress ("this month" = 1st to today) still shows its full-month target and commissions.
+ */
+const TARGETS_STARTING_SQL = `
+  select target_type, branch_id, employee_id, sum(target_amount) as target_amount
+    from sales_targets
+   where period_start >= $2 and period_start <= $3 and ($1::uuid[] is null or branch_id = any($1))
+   group by 1, 2, 3`;
 
 interface TargetRow { target_type: string; branch_id: string; employee_id: string | null; target_amount: number }
 
@@ -54,10 +63,10 @@ router.get('/performance', requirePermission('commissions.view'), async (req, re
   const [employees, branches, targets, commissions, monthly] = await Promise.all([
     query<{ employee_id: string; branch_id: string; net_sales: number; bills: number }>(`${EMPLOYEE_SALES_SQL} order by net_sales desc`, params),
     query<{ branch_id: string; net_sales: number }>(`${BRANCH_SALES_SQL} order by net_sales desc`, params),
-    query<TargetRow>(TARGETS_SQL, params),
+    query<TargetRow>(TARGETS_STARTING_SQL, params),
     query<{ employee_id: string | null; branch_id: string; record_type: string; amount: number }>(
       `select employee_id, branch_id, record_type, sum(commission_amount) as amount from commission_records
-        where status <> 'cancelled' and period_start >= $2 and period_end <= $3 and ($1::uuid[] is null or branch_id = any($1))
+        where status <> 'cancelled' and period_start >= $2 and period_start <= $3 and ($1::uuid[] is null or branch_id = any($1))
         group by 1, 2, 3`,
       params,
     ),

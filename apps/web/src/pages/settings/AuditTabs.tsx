@@ -1,5 +1,6 @@
-import { Activity, CheckCircle2, History, Search, XCircle } from 'lucide-react'
+import { Activity, History, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { DataTable } from '@/components/data/DataTable'
 import { Card } from '@/components/ui/Card'
 import { Input, Select } from '@/components/ui/Field'
 import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
@@ -11,7 +12,8 @@ import { errorMessage } from '@/lib/api'
 import { describeDevice, formatDateTime } from '@/lib/format'
 import { auditService, branchParam } from '@/services/system.service'
 import { portalByCode } from '@/config/portals'
-import { LOGIN_FAILURE_REASONS } from './SecurityTab'
+import type { LoginHistoryEntry } from '@/types'
+import { LoginOutcome } from './SecurityTab'
 
 function useFilters() {
   const { selectedBranchId } = useBranch()
@@ -44,59 +46,40 @@ export function LoginHistoryTab() {
           <option value="false">Failed</option>
         </Select>
       </div>
-      {error ? (
-        <ErrorState message={errorMessage(error)} onRetry={reload} />
-      ) : loading && !data ? (
-        <TableSkeleton />
-      ) : !data?.data.length ? (
-        <EmptyState icon={<History />} title="No sign-in attempts found" />
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead>
-              <tr className="bg-zinc-50/60 text-left text-xs font-semibold tracking-wide text-zinc-500 uppercase dark:bg-white/[0.02]">
-                <th className="px-5 py-3">Outcome</th>
-                <th className="px-3 py-3">User</th>
-                <th className="px-3 py-3">Portal</th>
-                <th className="px-3 py-3">Device</th>
-                <th className="px-3 py-3">IP</th>
-                <th className="px-5 py-3 text-right">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-white/5">
-              {data.data.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="px-5 py-3">
-                    {entry.success ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600"><CheckCircle2 className="size-4" /> Success</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-red-600"><XCircle className="size-4" /> {LOGIN_FAILURE_REASONS[entry.failure_reason ?? ''] ?? 'Failed'}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3">
-                    <p className="font-medium text-zinc-800 dark:text-zinc-100">{entry.user_name ?? 'Unknown account'}</p>
-                    <p className="text-xs text-zinc-500">{entry.identifier}</p>
-                  </td>
-                  <td className="px-3 py-3 text-zinc-600 dark:text-zinc-300">{entry.portal ? (portalByCode(entry.portal)?.label ?? entry.portal) : '—'}</td>
-                  <td className="px-3 py-3 text-zinc-600 dark:text-zinc-300">{describeDevice(entry.user_agent)}</td>
-                  <td className="px-3 py-3 text-zinc-500">{entry.ip_address ?? '—'}</td>
-                  <td className="px-5 py-3 text-right text-zinc-500">{formatDateTime(entry.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data && <Pagination {...data.pagination} onChange={setPage} />}
+      <DataTable<LoginHistoryEntry>
+        rows={data?.data}
+        rowKey={(entry) => String(entry.id)}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        empty={{ icon: <History />, title: 'No sign-in attempts found' }}
+        pagination={data ? { ...data.pagination, onChange: setPage } : undefined}
+        columns={[
+          {
+            key: 'user',
+            header: 'User',
+            render: (entry) => (
+              <>
+                <p className="font-medium text-zinc-800 dark:text-zinc-100">{entry.user_name ?? 'Unknown account'}</p>
+                <p className="text-xs text-zinc-500">{entry.identifier}</p>
+              </>
+            ),
+          },
+          { key: 'outcome', header: 'Outcome', render: (entry) => <LoginOutcome success={entry.success} reason={entry.failure_reason} /> },
+          { key: 'portal', header: 'Portal', render: (entry) => (entry.portal ? (portalByCode(entry.portal)?.label ?? entry.portal) : '—') },
+          { key: 'when', header: 'When', align: 'right', render: (entry) => formatDateTime(entry.created_at) },
+          { key: 'device', header: 'Device', hideOnMobile: true, render: (entry) => describeDevice(entry.user_agent) },
+          { key: 'ip', header: 'IP', hideOnMobile: true, render: (entry) => entry.ip_address ?? '—' },
+        ]}
+      />
     </Card>
   )
 }
 
-const ENTITY_TYPES = ['user', 'branch', 'role', 'session']
-
 export function ActivityTab() {
   const { selectedBranchId, search, setSearch, page, setPage, debounced } = useFilters()
   const [entity, setEntity] = useState('')
+  const entityTypes = useAsync(() => auditService.entityTypes(), [])
   const { data, loading, error, reload } = useAsync(
     () => auditService.activity({ page, search: debounced || undefined, entity_type: entity || undefined, ...branchParam(selectedBranchId) }),
     [page, debounced, entity, selectedBranchId],
@@ -108,7 +91,7 @@ export function ActivityTab() {
         <Input icon={<Search />} placeholder="Search action or user" value={search} onChange={(e) => setSearch(e.target.value)} wrapperClassName="flex-1" />
         <Select value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1) }} wrapperClassName="sm:w-44" aria-label="Record type">
           <option value="">All records</option>
-          {ENTITY_TYPES.map((type) => <option key={type} value={type} className="capitalize">{type}</option>)}
+          {entityTypes.data?.map((type) => <option key={type} value={type}>{type.replace(/_/g, ' ')}</option>)}
         </Select>
       </div>
       {error ? (

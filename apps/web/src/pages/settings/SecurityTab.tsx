@@ -1,16 +1,17 @@
 import { CheckCircle2, LogOut, Monitor, Smartphone, XCircle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { DataTable } from '@/components/data/DataTable'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { PasswordInput } from '@/components/ui/Field'
-import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
-import { Pagination } from '@/components/ui/Misc'
+import { Badge, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { ApiError, errorMessage } from '@/lib/api'
 import { describeDevice, formatDateTime, isMobileAgent, timeAgo } from '@/lib/format'
 import { authService } from '@/services/auth.service'
+import type { LoginHistoryEntry } from '@/types'
 import { isStrongEnough, PasswordStrength } from '../auth/AuthShell'
 
 export function SecurityTab() {
@@ -169,37 +170,31 @@ function MyLoginHistory() {
   return (
     <Card>
       <CardHeader title="My sign-in history" description="Recent sign-in attempts on your account." />
-      <div className="mt-4 overflow-x-auto">
-        {loading && !data ? (
-          <div className="space-y-2 px-6 pb-6">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
-        ) : error ? (
-          <ErrorState message={errorMessage(error)} onRetry={reload} />
-        ) : !data?.data.length ? (
-          <EmptyState icon={<Monitor />} title="No sign-ins recorded yet" />
-        ) : (
-          <table className="w-full min-w-[600px] text-sm">
-            <tbody className="divide-y divide-zinc-100 dark:divide-white/5">
-              {data.data.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="px-6 py-3">
-                    {entry.success ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600"><CheckCircle2 className="size-4" /> Success</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-red-600"><XCircle className="size-4" /> {REASONS[entry.failure_reason ?? ''] ?? 'Failed'}</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 text-zinc-600 dark:text-zinc-300">{describeDevice(entry.user_agent)}</td>
-                  <td className="px-3 py-3 text-zinc-500">{entry.ip_address ?? '—'}</td>
-                  <td className="px-6 py-3 text-right text-zinc-500">{formatDateTime(entry.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-      {data && <Pagination {...data.pagination} onChange={setPage} />}
+      <DataTable<LoginHistoryEntry>
+        className="mt-4"
+        rows={data?.data}
+        rowKey={(entry) => String(entry.id)}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        empty={{ icon: <Monitor />, title: 'No sign-ins recorded yet' }}
+        pagination={data ? { ...data.pagination, onChange: setPage } : undefined}
+        columns={[
+          { key: 'outcome', header: 'Outcome', render: (entry) => <LoginOutcome success={entry.success} reason={entry.failure_reason} /> },
+          { key: 'device', header: 'Device', render: (entry) => describeDevice(entry.user_agent) },
+          { key: 'ip', header: 'IP', render: (entry) => entry.ip_address ?? '—' },
+          { key: 'when', header: 'When', align: 'right', render: (entry) => formatDateTime(entry.created_at) },
+        ]}
+      />
     </Card>
   )
 }
 
-export { REASONS as LOGIN_FAILURE_REASONS }
+export function LoginOutcome({ success, reason }: { success: boolean; reason: string | null }) {
+  return success ? (
+    <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600"><CheckCircle2 className="size-4" /> Success</span>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 font-medium text-red-600"><XCircle className="size-4" /> {REASONS[reason ?? ''] ?? 'Failed'}</span>
+  )
+}
+

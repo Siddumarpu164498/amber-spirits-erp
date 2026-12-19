@@ -17,7 +17,9 @@ export interface SalesMetrics {
   items_sold: number
 }
 
-export interface DashboardSales extends SalesMetrics {
+/** `cogs` is null for roles without finance access. */
+export interface DashboardSales extends Omit<SalesMetrics, 'cogs'> {
+  cogs: number | null
   avg_bill: number
   previous_net_sales: number | null
   revenue: { today: number; week: number; month: number; year: number } | null
@@ -55,13 +57,14 @@ export interface DashboardPurchases {
   awaiting_verification: number
 }
 
+/** Cost, income, expense and profit fields are omitted for roles without finance access. */
 export interface DashboardSeriesPoint {
   period: string
   revenue: number
-  cogs: number
-  other_income: number
-  expenses: number
-  profit: number
+  cogs?: number
+  other_income?: number
+  expenses?: number
+  profit?: number
   bills: number
 }
 
@@ -72,13 +75,14 @@ export interface BranchComparisonRow {
   status: string
   net_sales: number
   revenue: number
-  cogs: number
   bills: number
-  other_income: number
-  expenses: number
-  gross_profit: number
-  net_profit: number
-  purchases: number
+  /** Omitted for roles without finance access. */
+  cogs?: number
+  other_income?: number
+  expenses?: number
+  gross_profit?: number
+  net_profit?: number
+  purchases?: number
 }
 
 export interface TopProduct {
@@ -136,7 +140,8 @@ export interface LowStockItem {
 
 export interface DashboardInventory {
   total_units: number
-  stock_value: number
+  /** Value at cost; null for roles without finance or purchasing access. */
+  stock_value: number | null
   retail_value: number
   out_of_stock_count: number
   low_stock_count: number

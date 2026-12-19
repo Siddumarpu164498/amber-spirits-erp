@@ -9,7 +9,7 @@ import { logActivity } from '../../services/activity.service.js';
 const router = Router();
 
 const categorySchema = z.object({
-  name: z.string().trim().min(2, 'Category name is required').max(100),
+  name: z.string().trim().min(2, 'Category name is required').max(100).regex(/\p{L}/u, 'Category name must contain letters'),
   description: nullableText(500),
   parent_id: z.preprocess((v) => (v === '' ? null : v), z.guid().nullable().optional()),
   is_active: z.boolean().default(true),
@@ -51,7 +51,20 @@ router.put('/:id', requirePermission('categories.update'), async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const body = parse(categorySchema, req.body);
-  if (body.parent_id === id) throw badRequest('A category cannot be its own parent');
+  if (body.parent_id === id) throw badRequest('A category cannot be its own parent', { parent_id: 'Choose another parent' });
+  if (body.parent_id) {
+    // Walk up from the new parent: reaching this category would create a loop.
+    const loop = await queryOne<{ found: boolean }>(
+      `with recursive ancestors as (
+         select id, parent_id, 1 as depth from product_categories where id = $1
+         union all
+         select c.id, c.parent_id, a.depth + 1 from product_categories c join ancestors a on c.id = a.parent_id where a.depth < 50
+       )
+       select exists (select 1 from ancestors where id = $2) as found`,
+      [body.parent_id, id],
+    );
+    if (loop?.found) throw badRequest('A category cannot be placed under one of its own sub-categories', { parent_id: 'Creates a loop' });
+  }
   const row = await queryOne(
     `update product_categories set name = $2, description = $3, parent_id = $4, is_active = $5 where id = $1 returning *`,
     [id, body.name, body.description ?? null, body.parent_id ?? null, body.is_active],

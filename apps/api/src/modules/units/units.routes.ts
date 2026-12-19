@@ -21,7 +21,7 @@ const entrySchema = z.object({
 
 const saveSchema = z.object({
   branch_id: z.guid(),
-  report_date: dateSchema,
+  report_date: dateSchema.refine((value) => value <= businessToday(), 'Report date cannot be in the future'),
   notes: z.string().trim().max(2000).optional().nullable(),
   entries: z.array(entrySchema).max(2000),
 });
@@ -101,14 +101,21 @@ router.put('/sheet', requirePermission('units.update'), async (req, res) => {
   );
   if (!branch) throw notFound('Units branch not found');
 
-  // Clamp dispatches to available cases so Excel imports are not blocked by rounded/mismatched totals.
-  const normalizedEntries = body.entries.map((entry) => {
-    const total = entry.ob_cases + entry.day_production;
-    return {
-      ...entry,
-      day_dispatches: Math.min(entry.day_dispatches, total),
-    };
+  // Dispatches can never exceed the cases available (OB + production). The sheet's Excel upload caps
+  // them client-side and reports it; here they are rejected rather than silently changed.
+  const seen = new Set<string>();
+  const problems: Record<string, string> = {};
+  body.entries.forEach((entry, index) => {
+    const key = `${entry.brand_id}|${entry.size_code}`;
+    if (seen.has(key)) problems[`entries.${index}`] = 'The same brand and size appears twice';
+    seen.add(key);
+    if (entry.day_dispatches > entry.ob_cases + entry.day_production) {
+      problems[`entries.${index}.day_dispatches`] = `Dispatches (${entry.day_dispatches}) exceed the ${entry.ob_cases + entry.day_production} cases available`;
+    }
   });
+  if (Object.keys(problems).length) {
+    throw badRequest(Object.values(problems)[0]!, problems);
+  }
 
   const reportId = await withTransaction(async (client) => {
     const existing = await queryOne<{ id: string }>(
@@ -135,7 +142,7 @@ router.put('/sheet', requirePermission('units.update'), async (req, res) => {
       await client.query(`delete from units_report_entries where report_id = $1`, [id]);
     }
 
-    for (const entry of normalizedEntries) {
+    for (const entry of body.entries) {
       if (entry.ob_cases === 0 && entry.day_production === 0 && entry.day_dispatches === 0) continue;
       await client.query(
         `insert into units_report_entries (report_id, brand_id, size_code, ob_cases, day_production, day_dispatches)
@@ -149,7 +156,7 @@ router.put('/sheet', requirePermission('units.update'), async (req, res) => {
       action: existing ? 'units.sheet_updated' : 'units.sheet_created',
       entityType: 'units_report',
       entityId: id,
-      details: { branch: branch.name, report_date: body.report_date, entries: normalizedEntries.length },
+      details: { branch: branch.name, report_date: body.report_date, entries: body.entries.length },
     }, client);
 
     return id;

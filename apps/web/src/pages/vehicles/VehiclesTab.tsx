@@ -30,7 +30,7 @@ export function VehiclesTab() {
   const confirm = useConfirm()
   const canCreate = can('vehicles.create')
   const canDelete = can('vehicles.delete')
-  const canUpdateStatus = can('vehicles.create') || can('vehicles.update')
+  const canUpdateStatus = can('vehicles.create') && can('vehicles.update')
 
   const [status, setStatus] = useState<VehicleStatus | ''>('')
   const list = useListQuery([status])

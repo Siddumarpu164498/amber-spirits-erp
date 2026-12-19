@@ -21,9 +21,12 @@ import type { Transfer, TransferStatus } from '@/types/inventory'
 
 export function TransfersTab({ onDone }: { onDone: () => void }) {
   const { can } = useAuth()
+  const session = useSession()
   const toast = useToast()
   const confirm = useConfirm()
   const ask = useAsk()
+  /** Source-branch staff approve, dispatch and cancel; destination staff receive (the API enforces the same). */
+  const inBranch = (branchId: string) => session.isCompanyWide || session.branches.some((b) => b.id === branchId)
   const [status, setStatus] = useState<TransferStatus | ''>('')
   const list = useListQuery([status])
   const [createOpen, setCreateOpen] = useState(false)
@@ -75,18 +78,15 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
   }
 
   const confirmTransfer = async (transfer: Transfer) => {
-    const legacy = transfer.status === 'pending'
     const ok = await confirm({
-      title: legacy ? `Confirm receipt of ${transfer.transfer_number}?` : `Receive ${transfer.transfer_number}?`,
-      message: legacy
-        ? `Legacy pending confirm moves stock from ${transfer.from_branch_name} to ${transfer.to_branch_name} in one step. This cannot be undone.`
-        : `Adds in-transit stock to ${transfer.to_branch_name}. This cannot be undone.`,
-      confirmLabel: legacy ? 'Confirm receipt' : 'Receive',
+      title: `Receive ${transfer.transfer_number}?`,
+      message: `Adds the in-transit stock to ${transfer.to_branch_name}. This cannot be undone.`,
+      confirmLabel: 'Receive',
     })
     if (!ok) return
     try {
       await inventoryService.confirmTransfer(transfer.id)
-      toast.success(legacy ? 'Transfer received — stock updated' : 'Transfer received at destination')
+      toast.success('Transfer received at destination')
       await refresh(transfer.id)
     } catch (err) {
       toast.error('Could not confirm transfer', errorMessage(err))
@@ -96,7 +96,12 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
   const cancelTransfer = async (transfer: Transfer) => {
     const reason = await ask({
       title: `Cancel ${transfer.transfer_number}?`,
-      message: transfer.status === 'approved' ? 'Approved but not yet dispatched — no stock has moved.' : 'No stock has moved yet.',
+      message:
+        transfer.status === 'dispatched'
+          ? `The stock is in transit. Cancelling returns it to ${transfer.from_branch_name}'s stock.`
+          : transfer.status === 'approved'
+            ? 'Approved but not yet dispatched — no stock has moved.'
+            : 'No stock has moved yet.',
       label: 'Reason for cancelling',
       minLength: 3,
       confirmLabel: 'Cancel transfer',
@@ -114,34 +119,28 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
 
   const actionsFor = (r: Transfer) => {
     if (!can('inventory.update')) return null
+    const atSource = inBranch(r.from_branch_id)
+    const atDestination = inBranch(r.to_branch_id)
     return (
       <div className="flex flex-wrap justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-        {r.status === 'pending' && (
-          <>
-            <Button size="sm" variant="outline" onClick={() => void approveTransfer(r)}>
-              Approve
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => void confirmTransfer(r)}>
-              Receive
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => void cancelTransfer(r)}>
-              Cancel
-            </Button>
-          </>
+        {r.status === 'pending' && atSource && (
+          <Button size="sm" variant="outline" onClick={() => void approveTransfer(r)}>
+            Approve
+          </Button>
         )}
-        {r.status === 'approved' && (
-          <>
-            <Button size="sm" variant="outline" onClick={() => void dispatchTransfer(r)}>
-              Dispatch
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => void cancelTransfer(r)}>
-              Cancel
-            </Button>
-          </>
+        {r.status === 'approved' && atSource && (
+          <Button size="sm" variant="outline" onClick={() => void dispatchTransfer(r)}>
+            Dispatch
+          </Button>
         )}
-        {r.status === 'dispatched' && (
+        {r.status === 'dispatched' && atDestination && (
           <Button size="sm" variant="outline" onClick={() => void confirmTransfer(r)}>
             Receive
+          </Button>
+        )}
+        {(r.status === 'pending' || r.status === 'approved' ? atSource || atDestination : r.status === 'dispatched' && atSource) && (
+          <Button size="sm" variant="ghost" onClick={() => void cancelTransfer(r)}>
+            Cancel
           </Button>
         )}
       </div>
@@ -189,33 +188,28 @@ export function TransfersTab({ onDone }: { onDone: () => void }) {
   const detailFooter = () => {
     if (!detail.data || !can('inventory.update')) return undefined
     const t = detail.data
-    if (t.status === 'pending') {
-      return (
-        <>
+    const atSource = inBranch(t.from_branch_id)
+    const atDestination = inBranch(t.to_branch_id)
+    const canCancel = t.status === 'pending' || t.status === 'approved' ? atSource || atDestination : t.status === 'dispatched' && atSource
+    const primary =
+      t.status === 'pending' && atSource ? (
+        <Button onClick={() => void approveTransfer(t)}>Approve</Button>
+      ) : t.status === 'approved' && atSource ? (
+        <Button onClick={() => void dispatchTransfer(t)}>Dispatch</Button>
+      ) : t.status === 'dispatched' && atDestination ? (
+        <Button onClick={() => void confirmTransfer(t)}>Receive</Button>
+      ) : null
+    if (!canCancel && !primary) return undefined
+    return (
+      <>
+        {canCancel && (
           <Button variant="outline" onClick={() => void cancelTransfer(t)}>
-            Cancel
+            Cancel transfer
           </Button>
-          <Button variant="outline" onClick={() => void approveTransfer(t)}>
-            Approve
-          </Button>
-          <Button onClick={() => void confirmTransfer(t)}>Receive (legacy)</Button>
-        </>
-      )
-    }
-    if (t.status === 'approved') {
-      return (
-        <>
-          <Button variant="outline" onClick={() => void cancelTransfer(t)}>
-            Cancel
-          </Button>
-          <Button onClick={() => void dispatchTransfer(t)}>Dispatch</Button>
-        </>
-      )
-    }
-    if (t.status === 'dispatched') {
-      return <Button onClick={() => void confirmTransfer(t)}>Receive</Button>
-    }
-    return undefined
+        )}
+        {primary}
+      </>
+    )
   }
 
   return (

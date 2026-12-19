@@ -231,7 +231,7 @@ function SalesHistory({
             <option value="returned">Returned</option>
             <option value="void">Void</option>
           </Select>
-          <Select aria-label="Payment status" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value as SalePaymentStatus | '')} className="sm:w-40">
+          <Select aria-label="Payment status" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value as SalePaymentStatus | '')} className="sm:w-48">
             <option value="">All payment statuses</option>
             <option value="paid">Paid</option>
             <option value="partial">Partial</option>

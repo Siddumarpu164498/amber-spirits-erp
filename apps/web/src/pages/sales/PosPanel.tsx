@@ -26,6 +26,15 @@ import type {
 import { calculateSale, resolveDiscountAmount } from './calc'
 import { printSaleReceipt } from './receipt'
 
+/** Random v4-style id; `crypto.randomUUID` is unavailable outside secure contexts (e.g. a LAN IP). */
+function newRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 interface CartLine {
   product: ProductLookup
   quantity: number
@@ -70,7 +79,12 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [receipt, setReceipt] = useState<{ result: CreateSaleResult; detail: SaleDetail } | null>(null)
   const [serverTotals, setServerTotals] = useState<SaleTotals | null>(null)
+  const [quoteError, setQuoteError] = useState<string | null>(null)
   const barcodeRef = useRef<HTMLInputElement>(null)
+  // Guards against a double tap firing two submits before React re-renders the disabled button,
+  // and identifies this cart so a retried submit can never bill twice.
+  const submittingRef = useRef(false)
+  const cartRequestId = useRef(newRequestId())
   const debouncedQ = useDebounce(query.trim(), 250)
   const debouncedCustomer = useDebounce(customerQ.trim(), 250)
   const maxDiscount = settings?.rules.max_discount_percent ?? 0
@@ -159,6 +173,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
   useEffect(() => {
     if (!branchId || !cart.length || discountResolved.error) {
       setServerTotals(null)
+      setQuoteError(null)
       return
     }
     let cancelled = false
@@ -171,10 +186,15 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
           discount_value: discountType === 'none' ? 0 : discountValue,
         })
         .then((totals) => {
-          if (!cancelled) setServerTotals(totals)
+          if (cancelled) return
+          setServerTotals(totals)
+          setQuoteError(null)
         })
-        .catch(() => {
-          if (!cancelled) setServerTotals(null)
+        .catch((err) => {
+          if (cancelled) return
+          setServerTotals(null)
+          // Business-rule problems (e.g. a price above MRP) are shown before the cashier tries to bill.
+          setQuoteError(err instanceof ApiError && err.status === 409 ? errorMessage(err) : null)
         })
     }, 300)
     return () => {
@@ -184,6 +204,8 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
   }, [branchId, cart, discountType, discountValue, discountResolved.error])
 
   const totals = serverTotals ?? localTotals
+  const customerOutstanding = customer?.outstanding ?? 0
+  const availableCredit = customer ? Math.max(customer.credit_limit - customerOutstanding, 0) : 0
   const needsReference = paymentMethod === 'card' || paymentMethod === 'upi' || paymentMethod === 'bank_transfer'
 
   const addProduct = (product: ProductLookup, qty = 1) => {
@@ -247,6 +269,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
   }
 
   const resetSale = () => {
+    cartRequestId.current = newRequestId()
     setCart([])
     setDiscountType('none')
     setDiscountValue(0)
@@ -258,6 +281,7 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
     setCustomerQ('')
     setFieldErrors({})
     setServerTotals(null)
+    setQuoteError(null)
     setCheque({
       cheque_number: '',
       bank_name: '',
@@ -278,6 +302,9 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
     if (discountResolved.error) errors.discount_value = discountResolved.error
     if (needsReference && !paymentReference.trim()) errors.payment_reference = 'Required for card, UPI and bank transfers'
     if (paymentMethod === 'credit' && !customer) errors.customer_id = 'Required for credit sales'
+    if (paymentMethod === 'credit' && customer && totals && totals.total > availableCredit) {
+      errors.customer_id = `Available credit is ${formatCurrency(availableCredit)}`
+    }
     if (paymentMethod === 'cheque') {
       if (!/^[0-9]{6,12}$/.test(cheque.cheque_number.trim())) errors.cheque_number = 'Cheque numbers have 6-12 digits'
       if (cheque.bank_name.trim().length < 2) errors.bank_name = 'Bank name is required'
@@ -287,8 +314,9 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
       errors.amount_tendered = 'Less than the amount due'
     }
     setFieldErrors(errors)
-    if (Object.keys(errors).length) return
+    if (Object.keys(errors).length || submittingRef.current) return
 
+    submittingRef.current = true
     setSubmitting(true)
     try {
       const result = await salesService.create({
@@ -312,15 +340,18 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
               }
             : null,
         notes: notes.trim() || null,
+        client_request_id: cartRequestId.current,
       })
       const detail = await salesService.get(result.id)
       setReceipt({ result, detail })
-      toast.success('Sale recorded', result.invoice_number)
+      if (result.replayed) toast.info('Sale already recorded', `${result.invoice_number} was saved on the first attempt`)
+      else toast.success('Sale recorded', result.invoice_number)
       resetSale()
     } catch (err) {
       if (err instanceof ApiError && err.fields) setFieldErrors(err.fields)
       toast.error('Could not complete sale', errorMessage(err))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -469,14 +500,11 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
                         <button type="button" className="rounded-lg border border-zinc-200 p-2 dark:border-white/10" aria-label="Decrease quantity" onClick={() => setQty(line.product.id, line.quantity - 1)}>
                           <Minus className="size-4" />
                         </button>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={line.product.stock_quantity}
+                        <QuantityInput
                           value={line.quantity}
-                          onChange={(e) => setQty(line.product.id, Number(e.target.value) || 0)}
-                          className="w-14 text-center sm:w-16"
-                          aria-label={`Quantity for ${line.product.name}`}
+                          max={line.product.stock_quantity}
+                          label={`Quantity for ${line.product.name}`}
+                          onChange={(quantity) => setQty(line.product.id, quantity)}
                         />
                         <button type="button" className="rounded-lg border border-zinc-200 p-2 dark:border-white/10" aria-label="Increase quantity" onClick={() => setQty(line.product.id, line.quantity + 1)}>
                           <Plus className="size-4" />
@@ -511,6 +539,12 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
                 <div>
                   <p className="font-medium text-zinc-900 dark:text-white">{customer.full_name}</p>
                   <p className="text-xs text-zinc-500">{customer.phone ?? 'No phone'}{customer.credit_limit > 0 ? ` · credit ${formatCurrency(customer.credit_limit)}` : ''}</p>
+                  {(customerOutstanding > 0 || customer.credit_limit > 0) && (
+                    <p className="text-xs text-zinc-500">
+                      Outstanding {formatCurrency(customerOutstanding)}
+                      {customer.credit_limit > 0 ? ` · available ${formatCurrency(availableCredit)}` : ''}
+                    </p>
+                  )}
                 </div>
                 <button type="button" aria-label="Clear customer" onClick={() => setCustomer(null)} className="rounded-lg p-1 text-zinc-400 hover:text-zinc-700">
                   <X className="size-4" />
@@ -606,11 +640,11 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
             )}
             {paymentMethod === 'cheque' && (
               <div className="grid gap-2 sm:grid-cols-2">
-                <Input label="Cheque number" value={cheque.cheque_number} onChange={(e) => setCheque((c) => ({ ...c, cheque_number: e.target.value }))} error={fieldErrors.cheque_number} required />
+                <Input label="Cheque number" kind="number" inputMode="numeric" maxLength={12} value={cheque.cheque_number} onChange={(e) => setCheque((c) => ({ ...c, cheque_number: e.target.value }))} error={fieldErrors.cheque_number} required />
                 <Input label="Bank name" value={cheque.bank_name} onChange={(e) => setCheque((c) => ({ ...c, bank_name: e.target.value }))} error={fieldErrors.bank_name} required />
                 <Input label="Cheque date" type="date" value={cheque.cheque_date} onChange={(e) => setCheque((c) => ({ ...c, cheque_date: e.target.value }))} error={fieldErrors.cheque_date} required />
                 <Input label="Party name" value={cheque.party_name ?? ''} onChange={(e) => setCheque((c) => ({ ...c, party_name: e.target.value }))} />
-                <Input label="Account last 4" value={cheque.account_last4 ?? ''} onChange={(e) => setCheque((c) => ({ ...c, account_last4: e.target.value }))} maxLength={4} />
+                <Input label="Account last 4" kind="number" inputMode="numeric" value={cheque.account_last4 ?? ''} onChange={(e) => setCheque((c) => ({ ...c, account_last4: e.target.value }))} maxLength={4} />
                 <Input label="IFSC" value={cheque.ifsc_code ?? ''} onChange={(e) => setCheque((c) => ({ ...c, ifsc_code: e.target.value.toUpperCase() }))} />
               </div>
             )}
@@ -632,10 +666,11 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
                 {totals.discount > 0 && <Row label="Discount" value={`-${formatCurrency(totals.discount)}`} />}
                 <Row label="Tax" value={formatCurrency(totals.tax)} />
                 <Row label="Total" value={formatCurrency(totals.total)} bold />
-                <p className="text-[11px] text-zinc-500">{serverTotals ? 'Totals from server quote' : 'Estimated totals'} · {formatNumber(cart.reduce((n, l) => n + l.quantity, 0))} items</p>
+                <p className="text-[11px] text-zinc-500">{serverTotals ? 'Confirmed totals' : 'Estimated totals'} · {formatNumber(cart.reduce((n, l) => n + l.quantity, 0))} items</p>
               </>
             )}
-            <Button type="submit" className="mt-2 w-full" loading={submitting} disabled={!cart.length || !!discountResolved.error}>
+            {quoteError && <p role="alert" className="text-xs font-medium text-red-600">{quoteError}</p>}
+            <Button type="submit" className="mt-2 w-full" loading={submitting} disabled={!cart.length || !!discountResolved.error || !!quoteError}>
               Complete sale
             </Button>
           </Card>
@@ -702,6 +737,37 @@ export function PosPanel({ settings, canCreate, canCreateCustomer }: PosPanelPro
         )}
       </Modal>
     </>
+  )
+}
+
+/**
+ * Cart quantity field. Keeps the typed text locally so the cashier can clear it and type a new number;
+ * the cart only changes on a valid whole number (≥ 1). Removing a line is done with the bin button.
+ */
+function QuantityInput({ value, max, label, onChange }: { value: number; max: number; label: string; onChange: (quantity: number) => void }) {
+  const [text, setText] = useState(String(value))
+  const [shown, setShown] = useState(value)
+  if (shown !== value) {
+    // The cart changed this line (+/- buttons): show the new quantity.
+    setShown(value)
+    setText(String(value))
+  }
+  return (
+    <Input
+      type="number"
+      min={1}
+      max={max}
+      inputMode="numeric"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value)
+        const typed = Number.parseInt(e.target.value, 10)
+        if (Number.isFinite(typed) && typed >= 1) onChange(typed)
+      }}
+      onBlur={() => setText(String(value))}
+      className="w-14 text-center sm:w-16"
+      aria-label={label}
+    />
   )
 }
 

@@ -13,7 +13,7 @@ import { AuthShell, isStrongEnough, PasswordStrength } from './AuthShell'
 
 const RECOVERY_COPY = {
   heading: 'Locked out? We’ll get you back in.',
-  subheading: 'Password reset links are single-use, expire after 30 minutes, and sign out every existing session.',
+  subheading: 'Password reset links are single-use, expire shortly after they are sent, and sign out every existing session.',
 }
 
 export function ForgotPasswordPage() {

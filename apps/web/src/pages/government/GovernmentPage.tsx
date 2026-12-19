@@ -11,7 +11,7 @@ import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
 import { exportToExcel } from '@/lib/export'
-import { cn, formatNumber } from '@/lib/format'
+import { cn, formatNumber, todayIso } from '@/lib/format'
 import { governmentService } from '@/services/government.service'
 import type {
   GovernmentBrand,
@@ -76,9 +76,11 @@ export function GovernmentPage() {
   const toast = useToast()
   const confirm = useConfirm()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [year, setYear] = useState(2026)
-  const [month, setMonth] = useState(4)
-  const [day, setDay] = useState(1)
+  // Opens on today's sheet; the date pickers move to any other day.
+  const [year, setYear] = useState(() => Number(todayIso().slice(0, 4)))
+  const [month, setMonth] = useState(() => Number(todayIso().slice(5, 7)))
+  const [day, setDay] = useState(() => Number(todayIso().slice(8, 10)))
+  const [yearText, setYearText] = useState(() => todayIso().slice(0, 4))
   const [cells, setCells] = useState<CellMap>({})
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -425,8 +427,14 @@ export function GovernmentPage() {
               type="number"
               min={2000}
               max={2100}
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value) || 2026)}
+              value={yearText}
+              onChange={(e) => {
+                // Only switch sheets once a full, valid year is typed (not on every keystroke).
+                setYearText(e.target.value)
+                const typed = Number(e.target.value)
+                if (Number.isInteger(typed) && typed >= 2000 && typed <= 2100) setYear(typed)
+              }}
+              onBlur={() => setYearText(String(year))}
               wrapperClassName="w-28"
             />
             <Badge tone="wine">{periodLabel(year, month, day)}</Badge>

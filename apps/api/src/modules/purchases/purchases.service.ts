@@ -55,8 +55,20 @@ export async function assertSupplierForBranch(client: PoolClient, supplierId: st
   return supplier;
 }
 
+/** Purchase lines must reference existing, active products (inactive products are no longer traded). */
+export async function assertPurchasableProducts(client: PoolClient, items: { product_id: string }[]) {
+  const ids = [...new Set(items.map((item) => item.product_id))];
+  const products = await query<{ id: string; name: string; is_active: boolean }>(
+    `select id, name, is_active from products where id = any($1)`, [ids], client,
+  );
+  if (products.length !== ids.length) throw badRequest('One of the products no longer exists');
+  const inactive = products.filter((product) => !product.is_active);
+  if (inactive.length) throw badRequest(`${inactive.map((product) => product.name).join(', ')} ${inactive.length === 1 ? 'is' : 'are'} inactive and cannot be purchased`);
+}
+
 export async function insertPurchase(client: PoolClient, input: CreatePurchaseInput) {
   await assertSupplierForBranch(client, input.supplierId, input.branchId);
+  await assertPurchasableProducts(client, input.items);
   const totals = calculatePurchase(input.items, input.billDiscount);
   const number = input.purchaseNumber ?? (await nextDocumentNumber(client, input.branchId, 'PO'));
   const purchase = await queryOne<{ id: string }>(

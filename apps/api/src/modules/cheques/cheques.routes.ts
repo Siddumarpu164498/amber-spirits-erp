@@ -8,21 +8,25 @@ import { pagedQuery, round2 } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
-import { purchaseBalance, recordPayment, saleBalance } from '../../services/ledger.service.js';
+import { purchaseBalance, recomputePurchase, recomputeSale, recordPayment, saleBalance } from '../../services/ledger.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import { getCompanyProfile } from '../../services/settings.service.js';
+import { assertChequeNumberFree } from './cheques.service.js';
 
 const router = Router();
 
 const STATUSES = ['received', 'deposited', 'cleared', 'bounced', 'cancelled'] as const;
 type ChequeStatus = (typeof STATUSES)[number];
 
-/** Allowed status changes. Issued cheques skip "deposited". */
+/**
+ * Allowed status changes. Issued cheques skip "deposited". A cleared cheque can still be returned
+ * unpaid by the bank: marking it bounced voids the payment that clearing recorded.
+ */
 const TRANSITIONS: Record<ChequeStatus, ChequeStatus[]> = {
   received: ['deposited', 'cleared', 'bounced', 'cancelled'],
   deposited: ['cleared', 'bounced'],
   bounced: ['deposited', 'cancelled'],
-  cleared: [],
+  cleared: ['bounced'],
   cancelled: [],
 };
 
@@ -114,6 +118,8 @@ router.post('/', requirePermission('cheques.create'), async (req, res) => {
   const body = parse(chequeSchema, req.body);
   assertBranchAccess(auth, body.branch_id);
   const id = await withTransaction(async (client) => {
+    await assertChequeNumberFree(client, { branchId: body.branch_id, chequeNumber: body.cheque_number, bankName: body.bank_name });
+    if (body.customer_id && !body.sale_id) await assertCustomerInBranch(client, body.customer_id, body.branch_id);
     if (body.sale_id) {
       if (body.direction !== 'received') throw badRequest('Cheques against customer invoices must be received cheques');
       const sale = await queryOne<{ branch_id: string; customer_id: string | null }>(`select branch_id, customer_id from sales where id = $1`, [body.sale_id], client);
@@ -134,7 +140,7 @@ router.post('/', requirePermission('cheques.create'), async (req, res) => {
       `insert into cheques (branch_id, direction, cheque_number, bank_name, account_holder, account_last4, ifsc_code, amount, cheque_date,
                             party_name, customer_id, supplier_id, sale_id, purchase_id, notes, status, created_by)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'received',$16) returning id`,
-      [body.branch_id, body.direction, body.cheque_number, body.bank_name, body.account_holder ?? null, last4(body.account_number),
+      [body.branch_id, body.direction, body.cheque_number, body.bank_name.trim(), body.account_holder ?? null, last4(body.account_number),
         body.ifsc_code ?? null, body.amount, body.cheque_date, body.party_name, body.customer_id ?? null, body.supplier_id ?? null,
         body.sale_id ?? null, body.purchase_id ?? null, body.notes ?? null, auth.user.id],
       client,
@@ -154,18 +160,38 @@ router.put('/:id', requirePermission('cheques.update'), async (req, res) => {
   const auth = getAuth(req);
   const id = parse(uuidParam, req.params.id);
   const body = parse(chequeSchema.omit({ sale_id: true, purchase_id: true, direction: true, branch_id: true }), req.body);
-  const existing = await queryOne<{ branch_id: string; status: string; account_last4: string | null }>(
-    `select branch_id, status, account_last4 from cheques where id = $1`, [id],
-  );
-  if (!existing) throw notFound('Cheque not found');
-  assertBranchAccess(auth, existing.branch_id);
-  if (existing.status !== 'received') throw conflict('Only cheques that have not been deposited can be edited');
-  await query(
-    `update cheques set cheque_number=$2, bank_name=$3, account_holder=$4, account_last4=$5, ifsc_code=$6, amount=$7, cheque_date=$8,
-            party_name=$9, customer_id=$10, supplier_id=$11, notes=$12 where id = $1`,
-    [id, body.cheque_number, body.bank_name, body.account_holder ?? null, body.account_number ? last4(body.account_number) : existing.account_last4,
-      body.ifsc_code ?? null, body.amount, body.cheque_date, body.party_name, body.customer_id ?? null, body.supplier_id ?? null, body.notes ?? null],
-  );
+  const existing = await withTransaction(async (client) => {
+    const cheque = await queryOne<{
+      branch_id: string; status: string; account_last4: string | null; sale_id: string | null; purchase_id: string | null;
+      customer_id: string | null; supplier_id: string | null;
+    }>(
+      `select branch_id, status, account_last4, sale_id, purchase_id, customer_id, supplier_id from cheques where id = $1 for update`, [id], client,
+    );
+    if (!cheque) throw notFound('Cheque not found');
+    assertBranchAccess(auth, cheque.branch_id);
+    if (cheque.status !== 'received') throw conflict('Only cheques that have not been deposited can be edited');
+    await assertChequeNumberFree(client, { branchId: cheque.branch_id, chequeNumber: body.cheque_number, bankName: body.bank_name, excludeId: id });
+    // A cheque against an invoice / bill keeps that document's party and cannot exceed what is still due on it.
+    if (cheque.sale_id) {
+      const balance = await saleBalance(client, cheque.sale_id);
+      if (round2(body.amount) > balance) throw conflict(`Only ${balance.toFixed(2)} is outstanding on the linked invoice`);
+      body.customer_id = cheque.customer_id;
+    } else if (body.customer_id) {
+      await assertCustomerInBranch(client, body.customer_id, cheque.branch_id);
+    }
+    if (cheque.purchase_id) {
+      const balance = await purchaseBalance(client, cheque.purchase_id);
+      if (round2(body.amount) > balance) throw conflict(`Only ${balance.toFixed(2)} is outstanding on the linked purchase`);
+      body.supplier_id = cheque.supplier_id;
+    }
+    await client.query(
+      `update cheques set cheque_number=$2, bank_name=$3, account_holder=$4, account_last4=$5, ifsc_code=$6, amount=$7, cheque_date=$8,
+              party_name=$9, customer_id=$10, supplier_id=$11, notes=$12 where id = $1`,
+      [id, body.cheque_number, body.bank_name.trim(), body.account_holder ?? null, body.account_number ? last4(body.account_number) : cheque.account_last4,
+        body.ifsc_code ?? null, body.amount, body.cheque_date, body.party_name, body.customer_id ?? null, body.supplier_id ?? null, body.notes ?? null],
+    );
+    return cheque;
+  });
   await logActivity(req, { userId: auth.user.id, action: 'cheque.updated', entityType: 'cheque', entityId: id, branchId: existing.branch_id, details: { amount: body.amount } });
   res.json({ data: await queryOne(`select ${CHEQUE_SELECT} ${CHEQUE_FROM} where ch.id = $1`, [id]) });
 });
@@ -187,7 +213,7 @@ router.post('/:id/status', requirePermission('cheques.update'), async (req, res)
     const cheque = await queryOne<{
       branch_id: string; status: ChequeStatus; direction: 'received' | 'issued'; amount: number; cheque_number: string;
       customer_id: string | null; supplier_id: string | null; sale_id: string | null; purchase_id: string | null; party_name: string;
-      bank_name: string;
+      bank_name: string; payment_id: string | null;
     }>(`select * from cheques where id = $1 for update`, [id], client);
     if (!cheque) throw notFound('Cheque not found');
     assertBranchAccess(auth, cheque.branch_id);
@@ -213,7 +239,17 @@ router.post('/:id/status', requirePermission('cheques.update'), async (req, res)
     } else if (body.status === 'deposited') {
       await client.query(`update cheques set status = 'deposited', deposited_date = $2, bounce_reason = null where id = $1`, [id, body.date]);
     } else if (body.status === 'bounced') {
-      await client.query(`update cheques set status = 'bounced', bounce_reason = $2 where id = $1`, [id, body.reason]);
+      if (cheque.status === 'cleared' && cheque.payment_id) {
+        // The bank reversed a cleared cheque: void the payment so the invoice / bill balance reopens.
+        await client.query(
+          `update payments set status = 'void', void_reason = $2, voided_by = $3, voided_at = now() where id = $1 and status = 'completed'`,
+          [cheque.payment_id, `Cheque bounced: ${body.reason}`, auth.user.id],
+        );
+        await client.query(`update receipts set notes = trim(coalesce(notes, '') || ' VOID: cheque bounced') where payment_id = $1`, [cheque.payment_id]);
+        if (cheque.sale_id) await recomputeSale(client, cheque.sale_id);
+        if (cheque.purchase_id) await recomputePurchase(client, cheque.purchase_id);
+      }
+      await client.query(`update cheques set status = 'bounced', bounce_reason = $2, cleared_date = null where id = $1`, [id, body.reason]);
       await notifyAdminsAndBranch({
         type: 'error', title: 'Cheque bounced',
         message: `Cheque #${cheque.cheque_number} (${cheque.bank_name}) from ${cheque.party_name} for ${cheque.amount.toFixed(2)} bounced: ${body.reason}`,
@@ -230,6 +266,11 @@ router.post('/:id/status', requirePermission('cheques.update'), async (req, res)
   });
   res.json({ data: await queryOne(`select ${CHEQUE_SELECT} ${CHEQUE_FROM} where ch.id = $1`, [id]) });
 });
+
+async function assertCustomerInBranch(client: Parameters<typeof queryOne>[2], customerId: string, branchId: string) {
+  const customer = await queryOne<{ branch_id: string }>(`select branch_id from customers where id = $1`, [customerId], client);
+  if (!customer || customer.branch_id !== branchId) throw badRequest('Customer not found in this branch', { customer_id: 'Select a customer of this branch' });
+}
 
 router.delete('/:id', requirePermission('cheques.delete'), async (req, res) => {
   const auth = getAuth(req);

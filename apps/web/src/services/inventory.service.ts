@@ -73,6 +73,7 @@ export const inventoryService = {
   saveAuditItems: (id: string, body: AuditItemsInput) =>
     send<StockAudit>('post', `/inventory/audits/${id}/items`, body),
 
+  cancelAudit: (id: string, reason: string) => send<StockAudit>('post', `/inventory/audits/${id}/cancel`, { reason }),
   completeAudit: (id: string, notes?: string | null) =>
     send<StockAudit>('post', `/inventory/audits/${id}/complete`, notes != null ? { notes } : {}),
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  closingBalance, consumption, financialYear, isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
+  GSTIN_PATTERN, closingBalance, consumption, financialYear, isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
 } from '../../src/modules/stocks/stocks.calc.js';
 
 describe('financialYear', () => {
@@ -105,5 +105,19 @@ describe('round2', async () => {
   });
   it('is stable for already-rounded amounts', () => {
     for (const v of [0.01, 99.99, 158356, 24156.0, 1e7 + 0.05]) assert.equal(round2(v), v);
+  });
+});
+
+describe('GSTIN_PATTERN', () => {
+  it('accepts real GSTINs and rejects malformed ones', () => {
+    for (const g of ['37AAQCA0950J1ZF', '36AAQCA0950J1ZH', '29ADXPV1904E1Z2']) assert.ok(GSTIN_PATTERN.test(g), g);
+    for (const g of ['NOTAGSTIN', '37AAQCA0950J1Z', '37aaqca0950j1zf', '37AAQCA0950J1XF', '']) assert.ok(!GSTIN_PATTERN.test(g), g);
+  });
+});
+
+describe('closingBalance guard', () => {
+  it('goes negative when usage exceeds stock (rejected by the API)', () => {
+    assert.ok(closingBalance({ opening_balance: 10, receipts: 5, utilised: 14, wastage: 2 }) < 0);
+    assert.equal(closingBalance({ opening_balance: 10, receipts: 5, utilised: 14, wastage: 1 }), 0);
   });
 });

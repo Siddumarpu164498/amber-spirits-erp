@@ -9,6 +9,7 @@ import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { removeObject } from '../../services/storage.service.js';
 
 const router = Router();
 
@@ -195,6 +196,7 @@ router.patch('/:id', requirePermission('compliance.update'), async (req, res) =>
   const id = parse(uuidParam, req.params.id);
   const existing = await loadForChange(id);
   assertWriteScope(auth, existing.branch_id);
+  if (existing.is_archived) throw conflict('This record is archived. Restore it, or edit the current renewal instead.');
   const patch = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
   const merged: Record<string, unknown> = {
     branch_id: existing.branch_id, doc_type: existing.doc_type, title: existing.title, reference_number: existing.reference_number,
@@ -261,6 +263,9 @@ router.post('/:id/archive', requirePermission('compliance.update'), async (req, 
   const body = parse(z.object({ archived: z.boolean().default(true) }), req.body ?? {});
   const existing = await loadForChange(id);
   assertWriteScope(auth, existing.branch_id);
+  if (!body.archived && await queryOne(`select 1 from compliance_documents where renewed_from_id = $1 limit 1`, [id])) {
+    throw conflict('This record has been renewed — the renewal is the current version.');
+  }
   await query(`update compliance_documents set is_archived = $2 where id = $1`, [id, body.archived]);
   await logActivity(req, {
     userId: auth.user.id, action: body.archived ? 'compliance.archived' : 'compliance.restored', entityType: 'compliance_document',
@@ -276,14 +281,18 @@ router.delete('/:id', requirePermission('compliance.delete'), async (req, res) =
   assertWriteScope(auth, existing.branch_id);
   const renewal = await queryOne(`select 1 from compliance_documents where renewed_from_id = $1 limit 1`, [id]);
   if (renewal) throw conflict('This record has a renewal linked to it and cannot be deleted. Archive it instead.');
-  await withTransaction(async (client) => {
+  const files = await withTransaction(async (client) => {
     await query(`delete from compliance_documents where id = $1`, [id], client);
-    await query(`delete from documents where entity_type = 'compliance_document' and entity_id = $1`, [id], client);
+    const removed = await query<{ file_path: string }>(
+      `delete from documents where entity_type = 'compliance_document' and entity_id = $1 returning file_path`, [id], client,
+    );
     // Deleting a renewal makes its predecessor the current version again.
     if (existing.renewed_from_id) {
       await query(`update compliance_documents set is_archived = false where id = $1`, [existing.renewed_from_id], client);
     }
+    return removed;
   });
+  await Promise.all(files.map((file) => removeObject(file.file_path).catch(() => undefined)));
   await logActivity(req, {
     userId: auth.user.id, action: 'compliance.deleted', entityType: 'compliance_document', entityId: id, branchId: existing.branch_id,
     details: { title: existing.title, doc_type: existing.doc_type },

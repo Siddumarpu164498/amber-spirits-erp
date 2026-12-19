@@ -17,6 +17,8 @@ export const SIZE_CODES = Object.keys(SIZES) as [SizeCode, ...SizeCode[]];
 export const CONTAINERS = ['PET', 'GLASS'] as const;
 export const COMPONENT_TYPES = ['Flavour', 'ENA', 'Spirit', 'Additive', 'Consumable'] as const;
 export const PO_STATUSES = ['Draft', 'Issued', 'Received', 'Cancelled'] as const;
+/** Indian GST registration number: state code, PAN, entity number, 'Z', checksum character. */
+export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export type PoStatus = (typeof PO_STATUSES)[number];
 
 /** Cartons are counted in cases, every other packaging material in bottles. */

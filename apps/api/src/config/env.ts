@@ -66,6 +66,8 @@ const schema = z
     // -- Sessions & security ---------------------------------------------
     SESSION_COOKIE_NAME: z.string().default('wsm_session'),
     SESSION_TTL_HOURS: z.coerce.number().positive().max(720).default(12),
+    /** Signed-in devices allowed per user; signing in on one more ends the least recently used session. 0 = unlimited. */
+    MAX_SESSIONS_PER_USER: z.coerce.number().int().min(0).max(100).default(5),
     API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
     LOGIN_RATE_LIMIT_PER_15_MIN: z.coerce.number().int().positive().default(30),
     LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),

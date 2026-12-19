@@ -13,7 +13,11 @@ import { profitAndLoss } from '../../services/finance.service.js';
 const router = Router();
 
 type ColumnType = 'text' | 'number' | 'money' | 'percent' | 'date' | 'datetime' | 'status';
-interface Column { key: string; label: string; type: ColumnType; total?: boolean }
+interface Column {
+  key: string; label: string; type: ColumnType; total?: boolean;
+  /** Cost / margin data: shown only to roles with finance, P&L or purchasing access. */
+  cost?: true;
+}
 interface ReportDef {
   title: string;
   group: 'Sales' | 'Inventory' | 'Purchasing' | 'People' | 'Finance' | 'Fleet' | 'System';
@@ -38,8 +42,8 @@ const REPORTS: Record<string, ReportDef> = {
       { key: 'bills', label: 'Bills', type: 'number', total: true }, { key: 'items', label: 'Units', type: 'number', total: true },
       { key: 'gross_sales', label: 'Gross sales', type: 'money', total: true }, { key: 'discount', label: 'Discounts', type: 'money', total: true },
       { key: 'returns', label: 'Returns', type: 'money', total: true }, { key: 'net_sales', label: 'Net sales', type: 'money', total: true },
-      { key: 'tax', label: 'Tax', type: 'money', total: true }, { key: 'cogs', label: 'Cost of goods', type: 'money', total: true },
-      { key: 'gross_profit', label: 'Gross profit', type: 'money', total: true },
+      { key: 'tax', label: 'Tax', type: 'money', total: true }, { key: 'cogs', label: 'Cost of goods', type: 'money', total: true, cost: true },
+      { key: 'gross_profit', label: 'Gross profit', type: 'money', total: true, cost: true },
     ],
     sql: `select to_char(date_trunc('day', s.sale_date), 'YYYY-MM-DD') as day, b.name as branch, count(*)::int as bills,
                  coalesce(sum((select sum(si.quantity - si.returned_quantity) from sale_items si where si.sale_id = s.id)), 0)::int as items,
@@ -54,7 +58,7 @@ const REPORTS: Record<string, ReportDef> = {
       { key: 'month', label: 'Month', type: 'text' }, { key: 'branch', label: 'Branch', type: 'text' },
       { key: 'bills', label: 'Bills', type: 'number', total: true }, { key: 'net_sales', label: 'Net sales', type: 'money', total: true },
       { key: 'tax', label: 'Tax', type: 'money', total: true }, { key: 'revenue', label: 'Revenue (ex tax)', type: 'money', total: true },
-      { key: 'cogs', label: 'Cost of goods', type: 'money', total: true }, { key: 'gross_profit', label: 'Gross profit', type: 'money', total: true },
+      { key: 'cogs', label: 'Cost of goods', type: 'money', total: true, cost: true }, { key: 'gross_profit', label: 'Gross profit', type: 'money', total: true, cost: true },
       { key: 'avg_bill', label: 'Average bill', type: 'money' },
     ],
     sql: `select to_char(date_trunc('month', s.sale_date), 'YYYY-MM') as month, b.name as branch, count(*)::int as bills,
@@ -91,8 +95,8 @@ const REPORTS: Record<string, ReportDef> = {
       { key: 'sku', label: 'SKU', type: 'text' }, { key: 'product', label: 'Product', type: 'text' }, { key: 'brand', label: 'Brand', type: 'text' },
       { key: 'category', label: 'Category', type: 'text' }, { key: 'size', label: 'Size (ml)', type: 'number' },
       { key: 'units', label: 'Units sold', type: 'number', total: true }, { key: 'returned', label: 'Returned', type: 'number', total: true },
-      { key: 'revenue', label: 'Net sales', type: 'money', total: true }, { key: 'cost', label: 'Cost', type: 'money', total: true },
-      { key: 'profit', label: 'Gross profit', type: 'money', total: true }, { key: 'margin', label: 'Margin %', type: 'percent' },
+      { key: 'revenue', label: 'Net sales', type: 'money', total: true }, { key: 'cost', label: 'Cost', type: 'money', total: true, cost: true },
+      { key: 'profit', label: 'Gross profit', type: 'money', total: true, cost: true }, { key: 'margin', label: 'Margin %', type: 'percent', cost: true },
     ],
     sql: `select p.sku, p.name as product, p.brand, c.name as category, p.volume_ml as size,
                  sum(si.quantity)::int as units, sum(si.returned_quantity)::int as returned,
@@ -112,7 +116,7 @@ const REPORTS: Record<string, ReportDef> = {
       { key: 'branch', label: 'Branch', type: 'text' }, { key: 'sku', label: 'SKU', type: 'text' }, { key: 'product', label: 'Product', type: 'text' },
       { key: 'category', label: 'Category', type: 'text' }, { key: 'quantity', label: 'Quantity', type: 'number', total: true },
       { key: 'reorder_level', label: 'Reorder level', type: 'number' }, { key: 'status', label: 'Status', type: 'status' },
-      { key: 'cost_value', label: 'Value at cost', type: 'money', total: true }, { key: 'retail_value', label: 'Value at selling price', type: 'money', total: true },
+      { key: 'cost_value', label: 'Value at cost', type: 'money', total: true, cost: true }, { key: 'retail_value', label: 'Value at selling price', type: 'money', total: true },
     ],
     sql: `select b.name as branch, p.sku, p.name as product, c.name as category, bi.quantity, bi.reorder_level,
                  case when bi.quantity = 0 then 'out_of_stock' when bi.quantity <= bi.reorder_level then 'low_stock' else 'in_stock' end as status,
@@ -336,13 +340,17 @@ router.get('/:type', requirePermission('reports.view'), async (req, res) => {
     res.locals.statement = statement;
   }
 
-  const base = `from (${def.sql}) r where ($4::text is null or r::text ilike '%' || $4 || '%') and $2::date <= $3::date`;
+  const seesCost = ['finance.view', 'profit_loss.view', 'purchases.view'].some((permission) => hasPermission(auth, permission));
+  const columns = def.columns.filter((column) => seesCost || !column.cost);
+  // Search and output cover only the columns this user may see (hidden cost figures cannot be probed by searching).
+  const searchable = columns.map((column) => `r.${column.key}::text`).join(`, `);
+  const base = `from (${def.sql}) r where ($4::text is null or concat_ws(' ', ${searchable}) ilike '%' || $4 || '%') and $2::date <= $3::date`;
   const params = [branchIds, range.from, range.to, filters.search || null];
   const limit = exporting ? 10_000 : filters.pageSize;
   const offset = exporting ? 0 : (filters.page - 1) * filters.pageSize;
-  const totalColumns = def.columns.filter((column) => column.total);
+  const totalColumns = columns.filter((column) => column.total);
   const [rows, count, totals] = await Promise.all([
-    query(`select r.* ${base} order by ${def.orderBy} limit ${limit} offset ${offset}`, params),
+    query(`select ${columns.map((column) => `r.${column.key}`).join(', ')} ${base} order by ${def.orderBy} limit ${limit} offset ${offset}`, params),
     queryOne<{ total: number }>(`select count(*)::int as total ${base}`, params),
     totalColumns.length
       ? queryOne(`select ${totalColumns.map((column) => `coalesce(sum(r.${column.key}), 0) as ${column.key}`).join(', ')} ${base}`, params)
@@ -353,7 +361,7 @@ router.get('/:type', requirePermission('reports.view'), async (req, res) => {
   }
   res.json({
     data: {
-      type, title: def.title, columns: def.columns, rows, totals, range, uses_dates: def.usesDates !== false,
+      type, title: def.title, columns: columns.map(({ cost: _cost, ...column }) => column), rows, totals, range, uses_dates: def.usesDates !== false,
       statement: res.locals.statement ?? null, truncated: exporting && (count?.total ?? 0) > rows.length,
     },
     pagination: { page: exporting ? 1 : filters.page, pageSize: limit, total: count?.total ?? 0 },

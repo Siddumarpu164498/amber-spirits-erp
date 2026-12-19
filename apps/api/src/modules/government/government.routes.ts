@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
+import { businessToday } from '../../lib/dates.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { parse } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
@@ -49,6 +50,26 @@ const saveSchema = periodSchema.extend({
   notes: z.string().trim().max(2000).optional().nullable(),
   entries: z.array(entrySchema).max(5000),
 });
+
+/**
+ * A sheet holds one figure per depot and brand, and every depot and brand must exist, so bad input gets
+ * a clear message instead of a duplicate-key or foreign-key error.
+ */
+async function assertValidEntries(entries: z.infer<typeof entrySchema>[]) {
+  if (entries.length === 0) return;
+  const keys = entries.map((entry) => `${entry.depot_id.toLowerCase()}:${entry.brand_id.toLowerCase()}`);
+  if (new Set(keys).size !== keys.length) throw badRequest('The same depot and brand appear more than once in this sheet. Keep one row for each.');
+  const depotIds = [...new Set(entries.map((entry) => entry.depot_id))];
+  const brandIds = [...new Set(entries.map((entry) => entry.brand_id))];
+  const [depots, brands] = await Promise.all([
+    query<{ id: string }>(`select id from government_depots where id::text = any($1::text[])`, [depotIds]),
+    query<{ id: string }>(`select id from government_brands where id::text = any($1::text[])`, [brandIds]),
+  ]);
+  const knownDepots = new Set(depots.map((row) => String(row.id).toLowerCase()));
+  const knownBrands = new Set(brands.map((row) => String(row.id).toLowerCase()));
+  if (depotIds.some((id) => !knownDepots.has(id.toLowerCase()))) throw badRequest('The sheet contains a depot that no longer exists. Reload the page and try again.');
+  if (brandIds.some((id) => !knownBrands.has(id.toLowerCase()))) throw badRequest('The sheet contains a brand that no longer exists. Reload the page and try again.');
+}
 
 router.get('/meta', requirePermission('government.view'), async (_req, res) => {
   const [regions, depots, brands] = await Promise.all([
@@ -150,7 +171,7 @@ router.get('/periods', requirePermission('government.view'), async (_req, res) =
 });
 
 router.get('/sheet', requirePermission('government.view'), async (req, res) => {
-  const now = new Date();
+  const today = businessToday();
   const filters = parse(
     z.object({
       year: z.coerce.number().int().min(2000).max(2100).optional(),
@@ -174,8 +195,8 @@ router.get('/sheet', requirePermission('government.view'), async (req, res) => {
     );
     if (!report) throw notFound('Government report not found');
   } else {
-    const year = filters.year ?? now.getFullYear();
-    const month = filters.month ?? now.getMonth() + 1;
+    const year = filters.year ?? Number(today.slice(0, 4));
+    const month = filters.month ?? Number(today.slice(5, 7));
     const day = filters.day ?? 1;
     assertValidDay(year, month, day);
     report = await queryOne(
@@ -230,6 +251,7 @@ router.put('/sheet', requirePermission('government.update'), async (req, res) =>
   const auth = getAuth(req);
   const body = parse(saveSchema, req.body);
   assertValidDay(body.year, body.month, body.day);
+  await assertValidEntries(body.entries);
   const label = periodLabel(body.year, body.month, body.day);
 
   const reportId = await withTransaction(async (client) => {
@@ -295,6 +317,7 @@ router.post('/sheet/import', requirePermission('government.create'), async (req,
   const body = parse(saveSchema, req.body);
   if (body.entries.length === 0) throw badRequest('No rows found to import');
   assertValidDay(body.year, body.month, body.day);
+  await assertValidEntries(body.entries);
 
   const label = periodLabel(body.year, body.month, body.day);
   const reportId = await withTransaction(async (client) => {

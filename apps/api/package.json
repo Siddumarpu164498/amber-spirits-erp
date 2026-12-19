@@ -24,7 +24,7 @@
     "test:e2e:finance": "tsx tests/e2e/finance-phase0-e2e.ts",
     "test:e2e:bulk-import": "tsx tests/e2e/e2e-bulk-import.ts",
     "test:smoke": "node tests/smoke/excel-import.smoke.mjs",
-    "test:unit": "tsx --test tests/unit/*.test.ts"
+    "test:unit": "node scripts/run-unit-tests.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

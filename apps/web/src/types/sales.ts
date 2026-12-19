@@ -89,12 +89,16 @@ export interface CreateSaleInput {
   amount_tendered?: number
   cheque?: ChequeInput | null
   notes?: string | null
+  /** One id per cart: a repeated submit returns the sale already recorded instead of billing twice. */
+  client_request_id?: string
 }
 
 export interface CreateSaleResult extends SaleTotals {
   id: string
   invoice_number: string
   receipt_number: string | null
+  /** True when this cart had already been recorded (double submit / retry). */
+  replayed?: boolean
 }
 
 export interface SaleListItem {

@@ -55,7 +55,9 @@ export function ExpenseFormModal({ open, expense, defaultBranchId, onClose, onSa
     if (!form.category) next.category = 'Select a category'
     if (form.description.trim().length < 3) next.description = 'Describe the expense'
     if (!(form.amount > 0)) next.amount = 'Amount must be greater than zero'
+    else if (Math.abs(form.amount * 100 - Math.round(form.amount * 100)) > 1e-6) next.amount = 'Use at most 2 decimal places'
     if (!form.expense_date) next.expense_date = 'Enter the expense date'
+    else if (form.expense_date > todayIso()) next.expense_date = 'Expense date cannot be in the future'
     setErrors(next)
     if (Object.keys(next).length) return
 
@@ -106,7 +108,7 @@ export function ExpenseFormModal({ open, expense, defaultBranchId, onClose, onSa
           ))}
         </Select>
         <Input label="Amount" required type="number" min={0.01} step="0.01" value={form.amount || ''} error={errors.amount} onChange={(e) => set('amount', Number(e.target.value))} />
-        <Input label="Date" required type="date" value={form.expense_date} error={errors.expense_date} onChange={(e) => set('expense_date', e.target.value)} />
+        <Input label="Date" required type="date" max={todayIso()} value={form.expense_date} error={errors.expense_date} onChange={(e) => set('expense_date', e.target.value)} />
         <Select
           label="Payment method"
           value={form.payment_method ?? ''}

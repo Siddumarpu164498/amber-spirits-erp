@@ -150,6 +150,13 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res) => 
   ]);
 
   const priorNet = previousFinance?.sales.net_sales ?? null;
+  // Sales-only roles (e.g. Sales/cashier) see revenue and bill counts, never cost, expenses or profit.
+  const salesOnlySeries = series && !seeFinance
+    ? series.map(({ period, revenue, bills }) => ({ period, revenue, bills }))
+    : series;
+  const salesOnlyComparison = comparison && !seeFinance
+    ? (comparison as Array<Record<string, unknown>>).map(({ id, name, code, status, net_sales, revenue, bills }) => ({ id, name, code, status, net_sales, revenue, bills }))
+    : comparison;
   res.json({
     data: {
       scope: branchIds === null ? 'all' : branchIds.length === 1 ? branchIds[0] : 'assigned',
@@ -158,6 +165,7 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res) => 
       branches,
       sales: sales && {
         ...sales,
+        cogs: seeFinance ? sales.cogs : null,
         avg_bill: sales.bills ? Math.round((sales.net_sales / sales.bills) * 100) / 100 : 0,
         previous_net_sales: priorNet,
         revenue: revenue && { today: revenue[0].net_sales, week: revenue[1].net_sales, month: revenue[2].net_sales, year: revenue[3].net_sales },
@@ -171,13 +179,18 @@ router.get('/summary', requirePermission('dashboard.view'), async (req, res) => 
       },
       outstanding,
       purchases,
-      series,
-      branch_comparison: comparison,
+      series: salesOnlySeries,
+      branch_comparison: salesOnlyComparison,
       top_products: topProducts,
       payment_methods: paymentMethods,
       recent_sales: recentSales,
       recent_payments: recentPayments,
-      inventory: inventory && { ...inventory, low_stock_items: lowStock },
+      // Stock at cost is purchase-price data: only finance and purchasing roles see it.
+      inventory: inventory && {
+        ...inventory,
+        stock_value: seeFinance || can('purchases.view') ? (inventory as { stock_value: number }).stock_value : null,
+        low_stock_items: lowStock,
+      },
       products,
       employees,
       vehicles: vehicles && {

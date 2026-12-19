@@ -10,6 +10,7 @@ import { pagedQuery, round2 } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import { nextDocumentNumber } from '../../services/sequence.service.js';
 import { reversePlace, roadRoute, searchPlaces } from './geo.service.js';
 
@@ -356,7 +357,12 @@ const tripSchema = z.object({
 async function startTrip(client: Parameters<Parameters<typeof withTransaction>[0]>[0], tripId: string, vehicleId: string, odometer: number | null) {
   const vehicle = await queryOne<{ status: string }>(`select status from vehicles where id = $1 for update`, [vehicleId], client);
   if (vehicle?.status !== 'available') throw conflict(`The vehicle is ${vehicle?.status ?? 'unavailable'} and cannot start a trip`);
-  await client.query(`update vehicle_trips set status = 'in_progress', start_time = now(), start_odometer = coalesce($2, start_odometer) where id = $1`, [tripId, odometer]);
+  // Without a reading at the start, the vehicle's last known odometer is the trip's starting point.
+  await client.query(
+    `update vehicle_trips set status = 'in_progress', start_time = now(),
+            start_odometer = coalesce($2, greatest(start_odometer, (select odometer_km from vehicles where id = $3))) where id = $1`,
+    [tripId, odometer, vehicleId],
+  );
   await client.query(`update vehicles set status = 'on_trip', odometer_km = greatest(coalesce(odometer_km, 0), coalesce($2, 0)) where id = $1`, [vehicleId, odometer]);
 }
 
@@ -365,7 +371,11 @@ router.post('/trips', requirePermission('vehicles.update'), async (req, res) => 
   const body = parse(tripSchema, req.body);
   const vehicle = await loadVehicle(body.vehicle_id);
   assertDriverOrManager(auth, vehicle);
-  const driverId = body.driver_user_id ?? vehicle.driver_user_id ?? (isFleetManager(auth) ? null : auth.user.id);
+  // Drivers plan trips for themselves only; fleet managers may assign any driver of the branch.
+  if (!isFleetManager(auth) && body.driver_user_id && body.driver_user_id !== auth.user.id) {
+    throw forbidden('Drivers can only plan trips for themselves');
+  }
+  const driverId = isFleetManager(auth) ? body.driver_user_id ?? vehicle.driver_user_id ?? null : auth.user.id;
   await assertDriver(vehicle.branch_id, driverId);
   if (vehicle.status === 'inactive') throw conflict('This vehicle is inactive');
   if (body.start_odometer != null && vehicle.odometer_km != null && body.start_odometer < vehicle.odometer_km) {
@@ -482,6 +492,9 @@ router.post('/trips/:id/end', requirePermission('vehicles.update'), async (req, 
   if (body.end_odometer != null && trip.start_odometer != null && body.end_odometer < trip.start_odometer) {
     throw badRequest('End odometer cannot be lower than the start reading', { end_odometer: 'Too low' });
   }
+  if (body.end_odometer != null && vehicle.odometer_km != null && body.end_odometer < vehicle.odometer_km) {
+    throw badRequest(`End odometer cannot be lower than the last reading (${vehicle.odometer_km} km)`, { end_odometer: 'Too low' });
+  }
   const distance = body.end_odometer != null && trip.start_odometer != null ? round2(body.end_odometer - trip.start_odometer) : body.distance_km ?? null;
   if (distance == null) throw badRequest('Enter the end odometer reading or the distance travelled', { end_odometer: 'Required' });
   await withTransaction(async (client) => {
@@ -517,6 +530,14 @@ router.post('/trips/:id/cancel', requirePermission('vehicles.update'), async (re
 // ---------------------------------------------------------------------
 // Fuel and maintenance (optionally raising a transportation/maintenance expense for approval)
 // ---------------------------------------------------------------------
+
+/** Tells approvers about an expense raised from a fuel or maintenance entry (after the transaction commits). */
+async function notifyRaisedExpense(input: { branchId: string; category: string; amount: number; description: string; userId: string }) {
+  await notifyAdminsAndBranch({
+    type: 'info', title: 'Expense awaiting approval', message: `${input.category} · ${input.amount.toFixed(2)} — ${input.description}`,
+    link: '/expenses?status=pending', branchId: input.branchId,
+  }, { excludeUserId: input.userId, roles: ['accountant'] });
+}
 
 async function raiseExpense(client: Parameters<Parameters<typeof withTransaction>[0]>[0], input: { branchId: string; category: 'transportation' | 'maintenance'; description: string; amount: number; date: string; vendor: string | null; userId: string }) {
   const row = await queryOne<{ id: string }>(
@@ -586,6 +607,12 @@ router.post('/fuel', requirePermission('vehicles.update'), async (req, res) => {
     await logActivity(req, { userId: auth.user.id, action: 'vehicle.fuel_logged', entityType: 'vehicle', entityId: vehicle.id, branchId: vehicle.branch_id, details: { litres: body.litres, amount: body.amount, expense_id: expenseId } }, client);
     return row?.id;
   });
+  if (body.create_expense) {
+    await notifyRaisedExpense({
+      branchId: vehicle.branch_id, category: 'transportation', amount: body.amount,
+      description: `Fuel ${body.litres} L for ${vehicle.registration_number}`, userId: auth.user.id,
+    });
+  }
   res.status(201).json({ data: { id } });
 });
 
@@ -654,8 +681,12 @@ router.post('/maintenance', requirePermission('vehicles.create', 'vehicles.updat
   const vehicle = await loadVehicle(body.vehicle_id);
   assertBranchAccess(auth, vehicle.branch_id);
   if (body.next_due_date && body.next_due_date <= body.service_date) throw badRequest('Next due date must be after the service date', { next_due_date: 'Invalid' });
+  if (body.status === 'completed' && body.service_date > businessToday()) {
+    throw badRequest('A completed service cannot be dated in the future', { service_date: 'Invalid' });
+  }
+  const raisesExpense = body.status === 'completed' && body.create_expense && body.cost > 0;
   const id = await withTransaction(async (client) => {
-    const expenseId = body.status === 'completed' && body.create_expense && body.cost > 0
+    const expenseId = raisesExpense
       ? await raiseExpense(client, {
         branchId: vehicle.branch_id, category: 'maintenance', amount: body.cost, date: body.service_date, vendor: body.vendor ?? null,
         description: `${body.service_type} — ${vehicle.registration_number}`, userId: auth.user.id,
@@ -672,6 +703,12 @@ router.post('/maintenance', requirePermission('vehicles.create', 'vehicles.updat
     await logActivity(req, { userId: auth.user.id, action: `vehicle.maintenance_${body.status}`, entityType: 'vehicle', entityId: vehicle.id, branchId: vehicle.branch_id, details: { type: body.service_type, cost: body.cost } }, client);
     return row?.id;
   });
+  if (raisesExpense) {
+    await notifyRaisedExpense({
+      branchId: vehicle.branch_id, category: 'maintenance', amount: body.cost,
+      description: `${body.service_type} — ${vehicle.registration_number}`, userId: auth.user.id,
+    });
+  }
   res.status(201).json({ data: { id } });
 });
 
@@ -691,6 +728,7 @@ router.post('/maintenance/:id/complete', requirePermission('vehicles.create', 'v
   if (!record) throw notFound('Maintenance record not found');
   assertBranchAccess(auth, record.branch_id);
   if (record.status !== 'scheduled') throw conflict(`This service is already ${record.status}`);
+  if (body.service_date > businessToday()) throw badRequest('A completed service cannot be dated in the future', { service_date: 'Invalid' });
   await withTransaction(async (client) => {
     const expenseId = body.create_expense && body.cost > 0
       ? await raiseExpense(client, {
@@ -705,6 +743,12 @@ router.post('/maintenance/:id/complete', requirePermission('vehicles.create', 'v
     await applyCompletedService(client, record.vehicle_id, body.service_date, body.next_due_date ?? null, body.odometer_km ?? null);
     await logActivity(req, { userId: auth.user.id, action: 'vehicle.maintenance_completed', entityType: 'vehicle', entityId: record.vehicle_id, branchId: record.branch_id, details: { type: record.service_type, cost: body.cost } }, client);
   });
+  if (body.create_expense && body.cost > 0) {
+    await notifyRaisedExpense({
+      branchId: record.branch_id, category: 'maintenance', amount: body.cost,
+      description: `${record.service_type} — ${record.registration_number}`, userId: auth.user.id,
+    });
+  }
   res.json({ data: { id } });
 });
 

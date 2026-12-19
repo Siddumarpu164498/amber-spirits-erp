@@ -30,7 +30,7 @@ export async function checkMailConnection() {
   }
 }
 
-export async function sendPasswordResetEmail(to: string, name: string, resetUrl: string) {
+export async function sendPasswordResetEmail(to: string, name: string, resetUrl: string, expiresInMinutes: number) {
   if (!transporter) {
     if (!isProduction) {
       console.info(`\n[mail:dev] SMTP not configured. Password reset link for ${to}:\n${resetUrl}\n`);
@@ -44,9 +44,9 @@ export async function sendPasswordResetEmail(to: string, name: string, resetUrl:
     from: env.SMTP_FROM,
     to,
     subject: 'Reset your Amber Spirits password',
-    text: `Hello ${name},\n\nUse the link below to reset your password. It expires in 30 minutes.\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+    text: `Hello ${name},\n\nUse the link below to reset your password. It expires in ${expiresInMinutes} minutes.\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
     html: `<p>Hello ${escapeHtml(name)},</p>
-           <p>Use the button below to reset your password. The link expires in 30 minutes.</p>
+           <p>Use the button below to reset your password. The link expires in ${expiresInMinutes} minutes.</p>
            <p><a href="${resetUrl}" style="background:#7f1d3a;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Reset password</a></p>
            <p>If you did not request this, you can ignore this email.</p>`,
   });

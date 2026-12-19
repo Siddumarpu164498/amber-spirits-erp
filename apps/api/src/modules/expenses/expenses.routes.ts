@@ -2,13 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
-import { resolveDateRange } from '../../lib/dates.js';
+import { businessToday, resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
+import { hasAtMostTwoDecimals } from '../finance/finance.calc.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
+import { removeObject } from '../../services/storage.service.js';
 
 const router = Router();
 
@@ -19,8 +21,9 @@ const expenseSchema = z.object({
   branch_id: z.guid('Select a branch'),
   category: z.enum(EXPENSE_CATEGORIES, 'Select a category'),
   description: z.string().trim().min(3, 'Describe the expense').max(500),
-  amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999),
-  expense_date: z.iso.date('Enter the expense date'),
+  amount: z.coerce.number().positive('Amount must be greater than zero').max(99_999_999)
+    .refine(hasAtMostTwoDecimals, 'Use at most 2 decimal places'),
+  expense_date: z.iso.date('Enter the expense date').refine((date) => date <= businessToday(), 'Expense date cannot be in the future'),
   payment_method: z.preprocess((v) => (v === '' ? null : v), z.enum(METHODS).nullable().optional()),
   vendor: nullableText(150),
   reference: nullableText(100),
@@ -169,7 +172,10 @@ router.delete('/:id', requirePermission('expenses.delete'), async (req, res) => 
   assertBranchAccess(auth, existing.branch_id);
   if (!['pending', 'rejected'].includes(existing.status)) throw conflict('Approved or paid expenses cannot be deleted');
   await query(`delete from expenses where id = $1`, [id]);
-  await query(`delete from documents where entity_type = 'expense' and entity_id = $1`, [id]);
+  const files = await query<{ file_path: string }>(
+    `delete from documents where entity_type = 'expense' and entity_id = $1 returning file_path`, [id],
+  );
+  await Promise.all(files.map((file) => removeObject(file.file_path).catch(() => undefined)));
   await logActivity(req, {
     userId: auth.user.id, action: 'expense.deleted', entityType: 'expense', entityId: id, branchId: existing.branch_id,
     details: { amount: existing.amount, category: existing.category },

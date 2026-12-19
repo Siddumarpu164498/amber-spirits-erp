@@ -21,7 +21,7 @@ import { ALL_BRANCHES, useBranch } from '@/context/BranchContext'
 import { useBranchParam } from '@/hooks/useListQuery'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
-import { exportToExcel, exportToPdf, printHtml, printTable, type ExportColumn } from '@/lib/export'
+import { escapeHtml, exportToExcel, exportToPdf, printHtml, printTable, type ExportColumn } from '@/lib/export'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import { financeService } from '@/services/finance.service'
 import type { BranchPerformance, CategoryAmount, ProfitLossLines } from '@/types/finance'
@@ -101,16 +101,17 @@ export function ProfitLossPage() {
     if (!lines) return
     const rows = statementRows
       .map((row) => {
-        if (row.kind === 'heading') return `<tr><td colspan="2" style="padding-top:12px;font-weight:700">${row.label}</td></tr>`
+        const label = escapeHtml(row.label)
+        if (row.kind === 'heading') return `<tr><td colspan="2" style="padding-top:12px;font-weight:700">${label}</td></tr>`
         if (row.kind === 'total') {
-          return `<tr><th>${row.label}</th><td style="text-align:right;font-weight:700">${formatCurrency(row.amount ?? 0)}</td></tr>`
+          return `<tr><th>${label}</th><td style="text-align:right;font-weight:700">${formatCurrency(row.amount ?? 0)}</td></tr>`
         }
-        return `<tr><td style="padding-left:${row.indent ? 16 : 0}px">${row.label}</td><td style="text-align:right">${row.amount === null ? '' : formatCurrency(row.amount)}</td></tr>`
+        return `<tr><td style="padding-left:${row.indent ? 16 : 0}px">${label}</td><td style="text-align:right">${row.amount === null ? '' : formatCurrency(row.amount)}</td></tr>`
       })
       .join('')
     printHtml(`Profit & Loss · ${describeRange(range)}`, `
       <h1>Profit &amp; Loss</h1>
-      <p class="muted">${scopeLabel} · ${describeRange(range)}${query.data?.range ? ` (${query.data.range.from} → ${query.data.range.to})` : ''}</p>
+      <p class="muted">${escapeHtml(`${scopeLabel} · ${describeRange(range)}${query.data?.range ? ` (${query.data.range.from} → ${query.data.range.to})` : ''}`)}</p>
       <table><tbody>${rows}</tbody></table>
       <p class="muted" style="margin-top:12px">Revenue excludes tax. Gross profit = revenue − COGS. Net profit = gross profit + other income − approved/paid expenses.</p>
     `)

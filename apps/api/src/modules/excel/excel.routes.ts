@@ -352,6 +352,9 @@ router.post('/:id/import', requireImportAccess, async (req, res) => {
   }
 
   await withTransaction(async (client) => {
+    // Lock the import so a double-submitted request cannot write the same rows twice.
+    const locked = await queryOne<{ status: string }>(`select status from excel_imports where id = $1 for update`, [id], client);
+    if (locked?.status !== 'validated') throw conflict(`This import is already ${locked?.status.replace('_', ' ') ?? 'gone'}`);
     let index = 0;
     for (const group of groups.values()) {
       const savepoint = `g${index++}`;

@@ -1,4 +1,4 @@
-import { FileSpreadsheet, Grid3x3, LayoutTemplate, List, Plus } from 'lucide-react'
+import { CheckCircle2, FileSpreadsheet, Grid3x3, List, Plus } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { DataTable, type Column } from '@/components/data/DataTable'
@@ -9,6 +9,7 @@ import { Badge, Skeleton } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { Tabs } from '@/components/ui/Misc'
 import { useAuth } from '@/context/AuthContext'
+import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useListQuery } from '@/hooks/useListQuery'
@@ -17,7 +18,6 @@ import { formatCurrency, formatNumber } from '@/lib/format'
 import { financeCostSheetsService, financeMaterialsService } from '@/services/finance-materials.service'
 import type { CostSheet } from '@/types/finance-materials'
 import { FinanceRulesBanner } from '../FinanceRulesBanner'
-import { findMrp130Pair, ensureMrp130ComparisonDemo } from './costSheetMrp130Demo'
 import { CostSheetWorkbook } from './CostSheetWorkbook'
 
 type TabId = 'workbook' | 'register'
@@ -32,8 +32,6 @@ export function CostSheetPanel({ defaultTab = 'workbook' }: { defaultTab?: TabId
   const [tab, setTab] = useState<TabId>(defaultTab)
   const [activeSheetId, setActiveSheetId] = useState<string | null>(paramSheet)
   const [compareSheetId, setCompareSheetId] = useState<string | null>(paramCompare)
-
-  const sheetIndex = useAsync(() => financeCostSheetsService.list({ page: 1, pageSize: 100 }), [])
 
   useEffect(() => {
     if (paramSheet) {
@@ -63,26 +61,6 @@ export function CostSheetPanel({ defaultTab = 'workbook' }: { defaultTab?: TabId
     })
   }
 
-  const openComparison = (leftId: string, rightId: string, opts?: { replaceUrl?: boolean }) => {
-    setActiveSheetId(leftId)
-    setCompareSheetId(rightId)
-    setTab('workbook')
-    if (opts?.replaceUrl === false) return
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('sheet', leftId)
-      next.set('sheet2', rightId)
-      return next
-    })
-  }
-
-  useEffect(() => {
-    if (paramSheet || activeSheetId) return
-    const pair = findMrp130Pair(sheetIndex.data?.data ?? [])
-    if (!pair) return
-    openComparison(pair.leftId, pair.rightId, { replaceUrl: false })
-  }, [activeSheetId, paramSheet, sheetIndex.data])
-
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
     { id: 'workbook', label: 'Workbook', icon: <Grid3x3 className="size-4" /> },
     { id: 'register', label: 'Register', icon: <List className="size-4" /> },
@@ -99,7 +77,6 @@ export function CostSheetPanel({ defaultTab = 'workbook' }: { defaultTab?: TabId
           sheetId={activeSheetId}
           compareSheetId={compareSheetId}
           onCompareChange={setCompare}
-          onOpenSheets={openComparison}
         />
       ) : null}
       {tab === 'register' ? (
@@ -107,7 +84,6 @@ export function CostSheetPanel({ defaultTab = 'workbook' }: { defaultTab?: TabId
           canCreate={canCreate}
           onOpenWorkbook={openWorkbook}
           onCreated={openWorkbook}
-          onOpenComparison={openComparison}
         />
       ) : null}
     </>
@@ -118,15 +94,16 @@ function CostSheetRegister({
   canCreate,
   onOpenWorkbook,
   onCreated,
-  onOpenComparison,
 }: {
   canCreate: boolean
   onOpenWorkbook: (id: string) => void
   onCreated: (id: string) => void
-  onOpenComparison?: (leftId: string, rightId: string) => void
 }) {
   const toast = useToast()
-  const [demoLoading, setDemoLoading] = useState(false)
+  const confirm = useConfirm()
+  const { can } = useAuth()
+  const canApprove = can('cost_sheets.approve')
+  const [approvingId, setApprovingId] = useState<string | null>(null)
   const list = useListQuery([])
   const [open, setOpen] = useState(false)
   const [brand, setBrand] = useState('')
@@ -157,26 +134,37 @@ function CostSheetRegister({
       header: '',
       align: 'right',
       render: (r) => (
-        <Button size="sm" variant="ghost" onClick={() => onOpenWorkbook(r.id)}>
-          Open workbook
-        </Button>
+        <div className="flex justify-end gap-1">
+          {canApprove && (r.status === 'draft' || r.status === 'review') ? (
+            <Button size="sm" variant="outline" icon={<CheckCircle2 className="size-4" />} loading={approvingId === r.id} onClick={() => void approve(r)}>
+              Approve
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={() => onOpenWorkbook(r.id)}>
+            Open workbook
+          </Button>
+        </div>
       ),
     },
   ]
 
-  const loadExcelDemo = async () => {
-    if (!canCreate) return
-    setDemoLoading(true)
+  const approve = async (sheet: CostSheet) => {
+    const ok = await confirm({
+      title: `Approve ${sheet.product_name}?`,
+      message: 'An approved cost sheet is locked and can no longer be edited.',
+      confirmLabel: 'Approve and lock',
+    })
+    if (!ok) return
+    setApprovingId(sheet.id)
     try {
-      const { leftId, rightId } = await ensureMrp130ComparisonDemo()
+      await financeCostSheetsService.approve(sheet.id)
+      toast.success('Cost sheet approved', 'The sheet is now locked.')
       void sheets.reload()
       void dash.reload()
-      onOpenComparison?.(leftId, rightId)
-      toast.success('Excel demo ready', 'GRAPE HOUSE BRANDY and AHW at MRP-130 side by side.')
     } catch (err) {
-      toast.error('Demo load failed', errorMessage(err))
+      toast.error('Could not approve', errorMessage(err))
     } finally {
-      setDemoLoading(false)
+      setApprovingId(null)
     }
   }
 
@@ -235,12 +223,6 @@ function CostSheetRegister({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold">Cost sheet register</h3>
           <div className="flex flex-wrap gap-2">
-            {canCreate ? (
-              <Button size="sm" variant="outline" loading={demoLoading} onClick={() => void loadExcelDemo()}>
-                <LayoutTemplate className="size-4" />
-                Load MRP-130 Excel demo
-              </Button>
-            ) : null}
             {canCreate ? (
               <Button size="sm" onClick={() => setOpen(true)}>
                 <Plus className="size-4" />

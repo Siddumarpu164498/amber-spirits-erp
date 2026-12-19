@@ -122,7 +122,8 @@ export function createApp() {
   // Public images (products, website, avatars) stored in PostgreSQL (stored_files).
   // Only image types are ever served here, so an uploaded file can never be rendered as HTML/script.
   app.get(/^\/api\/files\/public\/(.+)$/, async (req, res) => {
-    const objectPath = decodeURIComponent((req.params as unknown as string[])[0] ?? '');
+    // Express already URL-decodes route parameters (a malformed escape is rejected with 400 before this runs).
+    const objectPath = (req.params as unknown as string[])[0] ?? '';
     const type = CONTENT_TYPES[path.extname(objectPath).toLowerCase()];
     const file = type ? await readPublicFile(objectPath) : null;
     if (!file) {

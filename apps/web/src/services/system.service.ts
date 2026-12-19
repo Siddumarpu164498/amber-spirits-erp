@@ -27,6 +27,7 @@ export const auditService = {
     getPage<LoginHistoryEntry>('/audit/login-history', { pageSize: 15, ...params }),
   activity: (params: { page?: number; search?: string; entity_type?: string; branch_id?: string }) =>
     getPage<ActivityEntry>('/audit/activity', { pageSize: 15, ...params }),
+  entityTypes: () => get<string[]>('/audit/entity-types'),
 }
 
 export const searchService = {

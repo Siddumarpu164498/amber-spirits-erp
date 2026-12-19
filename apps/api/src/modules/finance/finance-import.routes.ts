@@ -2,11 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
-import multer from 'multer';
 import { z } from 'zod';
 import { badRequest } from '../../lib/errors.js';
 import { parse } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
+import { spreadsheetUpload } from '../../middleware/upload.js';
 import { listFinanceRules, ruleWarnings } from './finance-rules.service.js';
 import { privateUploadsDir } from '../../config/paths.js';
 
@@ -14,15 +14,6 @@ import { privateUploadsDir } from '../../config/paths.js';
 const router = Router();
 
 const UPLOAD_DIR = path.join(privateUploadsDir, 'finance-imports');
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 512 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    if (/\.(xlsx|xls)$/i.test(file.originalname)) cb(null, true);
-    else cb(new Error('Upload an Excel (.xlsx/.xls) file'));
-  },
-});
 
 const previewSchema = z.object({
   target: z.enum(['material_stock', 'cost_sheet']),
@@ -49,7 +40,7 @@ router.get('/status', requirePermission('finance.view'), async (_req, res) => {
 router.post(
   '/preview',
   requirePermission('materials.import'),
-  upload.single('file'),
+  spreadsheetUpload.single('file'),
   async (req, res) => {
     const auth = getAuth(req);
     if (!req.file) throw badRequest('Choose an Excel file', { file: 'Required' });

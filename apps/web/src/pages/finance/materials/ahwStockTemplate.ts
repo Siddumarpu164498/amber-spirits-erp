@@ -1,6 +1,6 @@
 /**
  * Amber stock statement workbook — matches Excel “AHW Whisky Stocks” sheet (Oct 2026).
- * Values are manual entry; production cases seeded per size band only.
+ * Only the row layout (material names, sizes, bands) is provided — every quantity is entered manually.
  */
 
 export type StockTemplateLineSeed = {
@@ -24,8 +24,6 @@ export type StockTemplateGroup = {
   bottle_size_ml: number
   section: string
   band: 'red' | 'blue'
-  /** Merged “Production in cases” value for the size band */
-  production_cases?: number | null
   lines: StockTemplateLineSeed[]
 }
 
@@ -45,7 +43,6 @@ export const AHW_STOCK_TEMPLATE: StockTemplateGroup[] = [
     bottle_size_ml: 180,
     section: 'AHW',
     band: 'red',
-    production_cases: 36145,
     lines: [
       { material_name: 'AHSW- 180ML Hybrid Pet Bottles', uom: 'Nos' },
       { material_name: 'AHSW- 180ML Pet Labels', uom: 'Nos' },
@@ -57,7 +54,6 @@ export const AHW_STOCK_TEMPLATE: StockTemplateGroup[] = [
     bottle_size_ml: 750,
     section: 'AHW',
     band: 'red',
-    production_cases: 7649,
     lines: [
       { material_name: 'AHW- BOTTLES', uom: 'Nos' },
       { material_name: 'AHW- LABELS AHW', uom: 'Nos' },
@@ -69,7 +65,6 @@ export const AHW_STOCK_TEMPLATE: StockTemplateGroup[] = [
     bottle_size_ml: 1000,
     section: 'AHW',
     band: 'red',
-    production_cases: 7967,
     lines: [
       { material_name: 'AHW- BOTTLES - 1000ml', uom: 'Nos' },
       { material_name: 'AHW- LABELS AHW 1000ml', uom: 'Nos' },
@@ -80,7 +75,6 @@ export const AHW_STOCK_TEMPLATE: StockTemplateGroup[] = [
     bottle_size_ml: 750,
     section: 'AHW-GLASS',
     band: 'blue',
-    production_cases: 1723,
     lines: [
       { material_name: 'HBSW- 750ML Glass Bottles', uom: 'Nos' },
       { material_name: 'HBSW- 750ML Glass Labels Front', uom: 'Nos' },

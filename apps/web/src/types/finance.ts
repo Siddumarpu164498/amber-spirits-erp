@@ -417,13 +417,16 @@ export interface CustomerOption {
   full_name: string
   phone: string | null
   branch_id: string | null
+  /** Unpaid balance across the customer's invoices (returned by GET /customers). */
+  outstanding: number
 }
 
 export const CHEQUE_TRANSITIONS: Record<ChequeStatus, ChequeStatus[]> = {
   received: ['deposited', 'cleared', 'bounced', 'cancelled'],
   deposited: ['cleared', 'bounced'],
   bounced: ['deposited', 'cancelled'],
-  cleared: [],
+  // The bank can still return a cleared cheque; the API voids the payment it created.
+  cleared: ['bounced'],
   cancelled: [],
 }
 

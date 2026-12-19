@@ -25,7 +25,8 @@ export function MaintenanceTab() {
   const { can } = useAuth()
   const toast = useToast()
   const confirm = useConfirm()
-  const canManage = can('vehicles.create') || can('vehicles.update')
+  // Service records are kept by fleet managers (vehicles.create + vehicles.update), as the API enforces.
+  const canManage = can('vehicles.create') && can('vehicles.update')
   const [status, setStatus] = useState<MaintenanceStatus | ''>('scheduled')
   const [vehicleId, setVehicleId] = useState('')
   const list = useListQuery([status, vehicleId])

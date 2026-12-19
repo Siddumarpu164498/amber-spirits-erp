@@ -166,8 +166,10 @@ function ChequesTab() {
       title: `Mark cheque #${statusTarget.cheque_number} as ${pendingNext}?`,
       message:
         pendingNext === 'cleared'
-          ? 'Clearing creates the actual payment and recognises income/expense. This cannot be undone from here.'
-          : `Update status from ${statusTarget.status} to ${pendingNext}.`,
+          ? 'Clearing creates the actual payment and recognises income/expense. If the bank later returns it, mark it bounced.'
+          : pendingNext === 'bounced' && statusTarget.status === 'cleared'
+            ? 'The payment recorded when this cheque cleared will be voided and the linked invoice or bill balance reopens.'
+            : `Update status from ${statusTarget.status} to ${pendingNext}.`,
       confirmLabel: humanize(pendingNext),
       danger: pendingNext === 'bounced' || pendingNext === 'cancelled',
     })

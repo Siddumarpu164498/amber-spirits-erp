@@ -14,7 +14,7 @@ import { nextDocumentNumber } from '../../services/sequence.service.js';
 import { getBusinessRules, getCompanyProfile } from '../../services/settings.service.js';
 import { applyStockChanges } from '../../services/stock.service.js';
 import { calculateSale } from './sales.calc.js';
-import { createSale, loadPricedProducts, prorate, SALE_PAYMENT_METHODS } from './sales.service.js';
+import { assertWithinMrp, createSale, loadPricedProducts, prorate, SALE_PAYMENT_METHODS } from './sales.service.js';
 
 const router = Router();
 
@@ -42,6 +42,8 @@ const saleSchema = z.object({
   amount_tendered: z.coerce.number().min(0).optional(),
   cheque: chequeSchema.nullable().optional(),
   notes: nullableText(500),
+  /** One id per POS cart: a repeated submit with the same id returns the sale already recorded. */
+  client_request_id: z.guid().optional(),
 });
 
 /** Price preview so the POS shows exactly what the server will charge. */
@@ -53,6 +55,7 @@ router.post('/quote', requirePermission('sales.create'), async (req, res) => {
   const result = await withTransaction(async (client) => {
     const products = await loadPricedProducts(client, body.branch_id, body.items.map((item) => item.product_id));
     const items = body.items.filter((item) => products.has(item.product_id)).map((item) => ({ productId: item.product_id, quantity: item.quantity }));
+    assertWithinMrp(items.map((item) => products.get(item.productId)!));
     const base = calculateSale(items, products, 0);
     const discount = resolveDiscount(body.discount_type, body.discount_value, base.subtotal, rules.max_discount_percent);
     return calculateSale(items, products, discount);
@@ -69,10 +72,50 @@ function resolveDiscount(type: 'none' | 'percent' | 'amount', value: number, sub
   return amount;
 }
 
+/** The create-sale response for a sale already recorded under this POS request id, if any. */
+async function findReplayedSale(branchId: string, clientRequestId: string | undefined) {
+  if (!clientRequestId) return null;
+  const sale = await queryOne<{ id: string; invoice_number: string; subtotal: number; discount_amount: number; tax_amount: number; total_amount: number; cost_amount: number }>(
+    `select id, invoice_number, subtotal, discount_amount, tax_amount, total_amount, cost_amount
+       from sales where branch_id = $1 and client_request_id = $2`,
+    [branchId, clientRequestId],
+  );
+  if (!sale) return null;
+  const [lines, receipt] = await Promise.all([
+    query<{ product_id: string; name: string; quantity: number; unit_price: number; unit_cost: number; tax_rate: number; discount_amount: number; tax_amount: number; line_total: number }>(
+      `select si.product_id, p.name, si.quantity, si.unit_price, si.unit_cost, si.tax_rate, si.discount_amount, si.tax_amount, si.line_total
+         from sale_items si join products p on p.id = si.product_id where si.sale_id = $1 order by si.created_at`,
+      [sale.id],
+    ),
+    queryOne<{ receipt_number: string }>(
+      `select r.receipt_number from receipts r join payments p on p.id = r.payment_id where p.sale_id = $1 and p.direction = 'in' order by r.created_at limit 1`,
+      [sale.id],
+    ),
+  ]);
+  return {
+    id: sale.id, invoice_number: sale.invoice_number, receipt_number: receipt?.receipt_number ?? null, replayed: true,
+    lines: lines.map((line) => ({
+      productId: line.product_id, name: line.name, quantity: line.quantity, unitPrice: line.unit_price, unitCost: line.unit_cost,
+      taxRate: line.tax_rate, gross: round2(line.unit_price * line.quantity), discount: line.discount_amount, tax: line.tax_amount,
+      lineTotal: line.line_total,
+    })),
+    subtotal: sale.subtotal, discount: sale.discount_amount, tax: sale.tax_amount, total: sale.total_amount, cost: sale.cost_amount,
+  };
+}
+
+const isClientRequestClash = (error: unknown) =>
+  (error as { code?: string; constraint?: string })?.code === '23505'
+  && (error as { constraint?: string }).constraint === 'uq_sales_client_request';
+
 router.post('/', requirePermission('sales.create'), async (req, res) => {
   const auth = getAuth(req);
   const body = parse(saleSchema, req.body);
   assertBranchAccess(auth, body.branch_id);
+  const replay = await findReplayedSale(body.branch_id, body.client_request_id);
+  if (replay) {
+    res.json({ data: replay });
+    return;
+  }
   const rules = await getBusinessRules();
 
   const created = await withTransaction(async (client) => {
@@ -89,7 +132,7 @@ router.post('/', requirePermission('sales.create'), async (req, res) => {
     const sale = await createSale(client, {
       branchId: body.branch_id, userId: auth.user.id, customerId: body.customer_id ?? null, items, discountAmount: discount,
       paymentMethod: body.payment_method, paymentReference: body.payment_reference ?? null, cheque: body.cheque ?? null,
-      notes: body.notes ?? null, source: 'pos',
+      notes: body.notes ?? null, source: 'pos', clientRequestId: body.client_request_id ?? null,
     });
     await logActivity(req, {
       userId: auth.user.id, action: 'sale.created', entityType: 'sale', entityId: sale.id, branchId: body.branch_id,
@@ -105,8 +148,17 @@ router.post('/', requirePermission('sales.create'), async (req, res) => {
       }, { excludeUserId: auth.user.id }, client);
     }
     return sale;
+  }).catch(async (error: unknown) => {
+    // A concurrent submit of the same cart won the race: answer with the sale it recorded.
+    const winner = isClientRequestClash(error) ? await findReplayedSale(body.branch_id, body.client_request_id) : null;
+    if (!winner) throw error;
+    return winner;
   });
 
+  if ('replayed' in created) {
+    res.json({ data: created });
+    return;
+  }
   res.status(201).json({ data: { id: created.id, invoice_number: created.invoiceNumber, receipt_number: created.receiptNumber, ...created.totals } });
 });
 
@@ -127,7 +179,7 @@ const SALE_SELECT = `
   (select coalesce(sum(si.quantity), 0)::int from sale_items si where si.sale_id = s.id) as item_quantity,
   (select string_agg(p.name || ' × ' || si.quantity, ', ' order by si.created_at)
      from sale_items si join products p on p.id = si.product_id where si.sale_id = s.id) as items_summary,
-  greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0) as balance_due`;
+  case when s.status = 'void' then 0 else greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0) end as balance_due`;
 const SALE_FROM = `
   from sales s
   join branches b on b.id = s.branch_id
@@ -139,9 +191,7 @@ router.get('/', requirePermission('sales.view'), async (req, res) => {
   const filters = parse(listSchema, req.query);
   const branchIds = resolveBranchFilter(auth, filters.branch_id);
   const range = resolveDateRange(req.query, 'last_30_days');
-  const result = await pagedQuery({
-    select: SALE_SELECT,
-    from: `${SALE_FROM}
+  const where = `
       where ($1::uuid[] is null or s.branch_id = any($1))
         and s.sale_date >= $2::date and s.sale_date < $3::date + 1
         and ($4::text is null or s.invoice_number ilike '%' || $4 || '%' or c.full_name ilike '%' || $4 || '%' or c.phone ilike '%' || $4 || '%')
@@ -150,23 +200,23 @@ router.get('/', requirePermission('sales.view'), async (req, res) => {
         and ($7::text is null or s.payment_method = $7)
         and ($8::uuid is null or s.cashier_user_id = $8)
         and ($9::uuid is null or s.customer_id = $9)
-        and ($10::uuid is null or exists (select 1 from sale_items si where si.sale_id = s.id and si.product_id = $10))`,
-    orderBy: 's.sale_date desc',
-    params: [
-      branchIds, range.from, range.to, filters.search || null, filters.status ?? null, filters.payment_status ?? null,
-      filters.payment_method ?? null, filters.cashier_user_id ?? null, filters.customer_id ?? null, filters.product_id ?? null,
-    ],
-    page: filters.page,
-    pageSize: filters.pageSize,
-  });
-  const summary = await queryOne(
-    `select count(*)::int as count,
-            coalesce(sum(s.total_amount - s.refunded_amount) filter (where s.status <> 'void'), 0) as net_total,
-            coalesce(sum(greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0)) filter (where s.status <> 'void'), 0) as outstanding,
-            count(*) filter (where s.status = 'void')::int as void_count
-       from sales s where ($1::uuid[] is null or s.branch_id = any($1)) and s.sale_date >= $2::date and s.sale_date < $3::date + 1`,
-    [branchIds, range.from, range.to],
-  );
+        and ($10::uuid is null or exists (select 1 from sale_items si where si.sale_id = s.id and si.product_id = $10))`;
+  const params = [
+    branchIds, range.from, range.to, filters.search || null, filters.status ?? null, filters.payment_status ?? null,
+    filters.payment_method ?? null, filters.cashier_user_id ?? null, filters.customer_id ?? null, filters.product_id ?? null,
+  ];
+  // The summary uses the same filters as the list, so the cards always describe the rows shown (and exported).
+  const [result, summary] = await Promise.all([
+    pagedQuery({ select: SALE_SELECT, from: `${SALE_FROM} ${where}`, orderBy: 's.sale_date desc', params, page: filters.page, pageSize: filters.pageSize }),
+    queryOne(
+      `select count(*)::int as count,
+              coalesce(sum(s.total_amount - s.refunded_amount) filter (where s.status <> 'void'), 0) as net_total,
+              coalesce(sum(greatest(s.total_amount - s.refunded_amount - s.paid_amount, 0)) filter (where s.status <> 'void'), 0) as outstanding,
+              count(*) filter (where s.status = 'void')::int as void_count
+         ${SALE_FROM} ${where}`,
+      params,
+    ),
+  ]);
   res.json({ ...result, summary, range });
 });
 

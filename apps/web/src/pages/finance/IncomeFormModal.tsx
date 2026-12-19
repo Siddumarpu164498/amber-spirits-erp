@@ -66,7 +66,9 @@ export function IncomeFormModal({ open, income, categories, defaultBranchId, onC
     if (form.category.trim().length < 2) next.category = 'Enter a category'
     if (form.description.trim().length < 3) next.description = 'Describe the income'
     if (!(form.amount > 0)) next.amount = 'Amount must be greater than zero'
+    else if (Math.abs(form.amount * 100 - Math.round(form.amount * 100)) > 1e-6) next.amount = 'Use at most 2 decimal places'
     if (!form.income_date) next.income_date = 'Enter the date'
+    else if (form.income_date > todayIso()) next.income_date = 'Income cannot be dated in the future'
     setErrors(next)
     if (Object.keys(next).length) return
 
@@ -136,7 +138,7 @@ export function IncomeFormModal({ open, income, categories, defaultBranchId, onC
           error={errors.amount}
           onChange={(e) => set('amount', Number(e.target.value))}
         />
-        <Input label="Date" required type="date" value={form.income_date} error={errors.income_date} onChange={(e) => set('income_date', e.target.value)} />
+        <Input label="Date" required type="date" max={todayIso()} value={form.income_date} error={errors.income_date} onChange={(e) => set('income_date', e.target.value)} />
         <Select
           label="Payment method"
           required

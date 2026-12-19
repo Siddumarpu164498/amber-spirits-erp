@@ -10,7 +10,12 @@ import type {
 
 export const financeMaterialsService = {
   rules: async () => {
-    const response = await api.get<{ data: FinanceRule[]; warnings: string[] }>('/finance/materials/rules')
+    const response = await api.get<{ data: FinanceRule[]; warnings: string[]; modes: Record<string, string[]> }>('/finance/materials/rules')
+    return response.data
+  },
+
+  updateRule: async (key: string, mode: string) => {
+    const response = await api.patch<{ data: FinanceRule[]; warnings: string[] }>(`/finance/materials/rules/${key}`, { mode })
     return response.data
   },
 
@@ -95,10 +100,12 @@ export const financeCostSheetsService = {
       value_entered?: number | null
       sort_order?: number
     },
-  ) => send<{ id: string }>('post', `/finance/cost-sheets/${sheetId}/lines`, body),
+  ) => send<{ id: string; value_computed: number | null }>('post', `/finance/cost-sheets/${sheetId}/lines`, body),
 
   updateLine: (lineId: string, body: Record<string, unknown>) =>
-    send<{ updated: boolean }>('patch', `/finance/cost-sheets/lines/${lineId}`, body),
+    send<{ updated: boolean; value_computed: number | null }>('patch', `/finance/cost-sheets/lines/${lineId}`, body),
+
+  approve: (id: string) => send<{ approved: boolean }>('post', `/finance/cost-sheets/${id}/approve`),
 
   create: (body: {
     brand: string

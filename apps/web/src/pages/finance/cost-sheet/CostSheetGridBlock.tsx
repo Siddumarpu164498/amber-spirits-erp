@@ -8,7 +8,6 @@ import { errorMessage } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { financeCostSheetsService } from '@/services/finance-materials.service'
 import type { CostSheetLine, CostSheetSize } from '@/types/finance-materials'
-import { costSheetRowLabel } from './costSheetMrp130Demo'
 import {
   CS_BODY,
   CS_BORDER,
@@ -47,7 +46,8 @@ function formatNum(n: number | null | undefined): string {
   return String(n)
 }
 
-type CellDraft = { qty: string; rate: string; value: string; lineId?: string }
+/** `computed` is Qty × Rate worked out by the server; it is shown when no value has been typed. */
+type CellDraft = { qty: string; rate: string; value: string; computed: string; lineId?: string }
 
 const numCol = 'min-w-[3.5rem] w-[3.75rem] max-w-[5rem]'
 const labelCol = 'min-w-[10.5rem] max-w-[14rem]'
@@ -157,7 +157,8 @@ function CostSheetGridLoaded({
   }, [lines, sizes])
 
   const [draft, setDraft] = useState<Record<CellKey, CellDraft>>({})
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // One pending save per cell, so typing in the next cell never cancels the previous cell's save.
+  const saveTimers = useRef(new Map<CellKey, ReturnType<typeof setTimeout>>())
 
   useEffect(() => {
     const next: Record<CellKey, CellDraft> = {}
@@ -170,6 +171,7 @@ function CostSheetGridLoaded({
           qty: formatNum(line?.qty ?? null),
           rate: formatNum(line?.rate ?? null),
           value: formatNum(line?.value_entered ?? null),
+          computed: formatNum(line?.value_computed ?? null),
           lineId: line?.id,
         }
       }
@@ -183,9 +185,11 @@ function CostSheetGridLoaded({
       const qty = parseNum(cell.qty)
       const rate = parseNum(cell.rate)
       const value = parseNum(cell.value)
+      const k = cellKey(row.line_key, size.size_code)
       try {
         if (cell.lineId) {
-          await financeCostSheetsService.updateLine(cell.lineId, { qty, rate, value_entered: value })
+          const res = await financeCostSheetsService.updateLine(cell.lineId, { qty, rate, value_entered: value })
+          setDraft((d) => ({ ...d, [k]: { ...d[k], computed: formatNum(res.value_computed) } }))
         } else if (qty != null || rate != null || value != null) {
           const res = await financeCostSheetsService.addLine(sheetId, {
             size_id: size.id,
@@ -197,10 +201,7 @@ function CostSheetGridLoaded({
             rate,
             value_entered: value,
           })
-          setDraft((d) => ({
-            ...d,
-            [cellKey(row.line_key, size.size_code)]: { ...cell, lineId: res.id },
-          }))
+          setDraft((d) => ({ ...d, [k]: { ...d[k], lineId: res.id, computed: formatNum(res.value_computed) } }))
         }
       } catch (err) {
         toast.error('Could not save', errorMessage(err))
@@ -213,8 +214,14 @@ function CostSheetGridLoaded({
   const scheduleSave = useCallback(
     (row: CostSheetRowDef, size: CostSheetSize, cell: CellDraft) => {
       if (!editable) return
-      if (saveTimer.current) clearTimeout(saveTimer.current)
-      saveTimer.current = setTimeout(() => void persistCell(row, size, cell), 600)
+      const k = cellKey(row.line_key, size.size_code)
+      const timers = saveTimers.current
+      const pending = timers.get(k)
+      if (pending) clearTimeout(pending)
+      timers.set(k, setTimeout(() => {
+        timers.delete(k)
+        void persistCell(row, size, cell)
+      }, 600))
     },
     [editable, persistCell],
   )
@@ -303,7 +310,7 @@ function CostSheetGridLoaded({
                 }
 
                 const bold = row.kind === 'subtotal'
-                const label = costSheetRowLabel(row.line_key, productName, row.label)
+                const label = row.label
                 const thickAfter =
                   bold && ['raw_material', 'packing_cost', 'manufacturing_cost'].includes(row.line_key)
                     ? CS_SECTION_RULE
@@ -323,7 +330,7 @@ function CostSheetGridLoaded({
                     </td>
                     {displaySizes.map((size) => {
                       const k = cellKey(row.line_key, size.size_code)
-                      const cell = draft[k] ?? { qty: '', rate: '', value: '' }
+                      const cell = draft[k] ?? { qty: '', rate: '', value: '', computed: '' }
                       const readOnly = !editable
                       const emptySpan = valueOnly ? (
                         <>
@@ -370,14 +377,18 @@ function CostSheetGridLoaded({
                           <td className={`${CS_BORDER} ${numCol} p-0 ${bold ? 'font-semibold' : ''}`}>
                             {readOnly ? (
                               <span className="block px-1.5 py-1 text-right tabular-nums">
-                                {displayCell(cell.value, true, dashZero)}
+                                {displayCell(cell.value || cell.computed, true, dashZero)}
                               </span>
                             ) : (
                               <input
                                 className={CS_INPUT}
                                 inputMode="decimal"
                                 value={cell.value}
-                                onChange={(e) => patchCell(row, size, 'value', sanitize('decimal', e.target.value))}
+                                placeholder={cell.computed}
+                                title={cell.computed && !cell.value ? `Qty × Rate = ${cell.computed}` : undefined}
+                                aria-label={`${label} ${size.size_label} value`}
+                                // Margin rows can be negative; every other value is a cost.
+                                onChange={(e) => patchCell(row, size, 'value', sanitize(row.section === 'summary' ? 'number' : 'decimal', e.target.value))}
                               />
                             )}
                           </td>

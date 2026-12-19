@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/Button'
 import { Input, PasswordInput } from '@/components/ui/Field'
 import { portalByCode, portalBySlug } from '@/config/portals'
 import { useAuth } from '@/context/AuthContext'
+import { useAsync } from '@/hooks/useAsync'
 import { useToast } from '@/context/ToastContext'
 import { ApiError, errorMessage } from '@/lib/api'
 import { cn } from '@/lib/format'
 import { readLastLogin, saveLastLogin } from '@/lib/lastLogin'
+import { authService } from '@/services/auth.service'
 import { AuthShell } from './AuthShell'
 
 /** Keyed by portal so switching portals starts a fresh form (focus, pre-fill). */
@@ -24,6 +26,7 @@ function LoginForm() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
+  const { data: policy } = useAsync(() => authService.policy(), [])
   // Returning users on this device get their username pre-filled for the portal they used last.
   const remembered = readLastLogin()
   const [identifier, setIdentifier] = useState(
@@ -161,7 +164,10 @@ function LoginForm() {
       </form>
 
       <p className="mt-8 text-center text-xs text-white/40">
-        Accounts lock for 15 minutes after 5 failed attempts. All sign-ins are recorded.
+        {policy
+          ? `Accounts lock for ${policy.lockMinutes} minutes after ${policy.maxFailedAttempts} failed attempts.`
+          : 'Repeated failed attempts temporarily lock the account.'}{' '}
+        All sign-ins are recorded.
       </p>
     </AuthShell>
   )

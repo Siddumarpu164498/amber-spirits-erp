@@ -52,6 +52,14 @@ router.get('/login-history', requirePermission('audit.view'), async (req, res) =
   res.json({ data: rows, pagination: { page: filters.page, pageSize: filters.pageSize, total: total?.count ?? 0 } });
 });
 
+/** Record types present in the activity log, for the filter list (every module logs its own types). */
+router.get('/entity-types', requirePermission('audit.view'), async (_req, res) => {
+  const rows = await query<{ entity_type: string }>(
+    `select distinct entity_type from activity_logs where entity_type is not null order by entity_type limit 200`,
+  );
+  res.json({ data: rows.map((row) => row.entity_type) });
+});
+
 const activitySchema = paginationSchema.extend({
   branch_id: z.string().optional(),
   user_id: z.guid().optional(),

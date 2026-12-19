@@ -119,6 +119,8 @@ export interface PoItem {
   quantity: number
   rate: number
   total_amount?: number
+  /** Packaging stock line this item replenishes (auto-PO agent); booked into receipts when received. */
+  packaging_id?: string | null
 }
 
 export interface PurchaseOrder {
@@ -167,7 +169,8 @@ export interface PurchaseOrderInput {
   gst_terms: string
   delivery_at: string
   gst_rate: number
-  items: { description: string; hsn_code: string; quantity: number; rate: number }[]
+  status: 'Draft' | 'Issued'
+  items: { description: string; hsn_code: string; quantity: number; rate: number; packaging_id?: string | null }[]
 }
 
 export interface ProductionLog {
@@ -196,4 +199,6 @@ export interface ProductionInput {
 export interface AgentResult {
   created_pos: { po_number: string; branch: string; items: number; net_amount: number }[]
   skipped_already_ordered: number
+  /** Low-stock lines whose preferred supplier is missing or inactive (not ordered). */
+  skipped_no_supplier: string[]
 }

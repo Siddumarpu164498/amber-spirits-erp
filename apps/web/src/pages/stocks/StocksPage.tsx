@@ -40,10 +40,19 @@ export function StocksPage() {
     try {
       const result = await stocksService.runAgent()
       const n = result.created_pos.length
+      if (result.skipped_no_supplier.length > 0) {
+        toast.error(
+          `${result.skipped_no_supplier.length} low-stock line${result.skipped_no_supplier.length === 1 ? '' : 's'} not ordered`,
+          `No active preferred supplier for: ${result.skipped_no_supplier.slice(0, 3).join('; ')}${result.skipped_no_supplier.length > 3 ? '…' : ''}`,
+        )
+      }
       if (n > 0) {
-        toast.success(`Auto-PO agent created ${n} purchase order${n === 1 ? '' : 's'}`, result.created_pos.map((p) => p.po_number).join(', '))
+        toast.success(
+          `Auto-PO agent drafted ${n} purchase order${n === 1 ? '' : 's'}`,
+          `${result.created_pos.map((p) => p.po_number).join(', ')}. Review the rates, then issue them.`,
+        )
         showTab('po', false)
-      } else {
+      } else if (result.skipped_no_supplier.length === 0) {
         toast.success(
           'No new purchase orders needed',
           result.skipped_already_ordered > 0 ? `${result.skipped_already_ordered} low-stock lines already have an open PO.` : 'All packaging is above its reorder level.',

@@ -3,6 +3,7 @@ import type { AuthSession, LoginHistoryEntry, Portal, SessionInfo } from '@/type
 
 export const authService = {
   portals: () => get<Portal[]>('/auth/portals'),
+  policy: () => get<{ maxFailedAttempts: number; lockMinutes: number; resetLinkMinutes: number }>('/auth/policy'),
   me: () => get<AuthSession>('/auth/me'),
   login: (body: { identifier: string; password: string; portal: string }) => send<AuthSession>('post', '/auth/login', body),
   logout: () => send<{ message: string }>('post', '/auth/logout'),

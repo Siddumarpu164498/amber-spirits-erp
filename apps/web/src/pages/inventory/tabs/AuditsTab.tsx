@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Badge, EmptyState, ErrorState } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth, useSession } from '@/context/AuthContext'
-import { useConfirm } from '@/context/ConfirmContext'
+import { useAsk, useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { useBranchParam, useListQuery } from '@/hooks/useListQuery'
@@ -23,6 +23,7 @@ export function AuditsTab({ onDone }: { onDone: () => void }) {
   const session = useSession()
   const toast = useToast()
   const confirm = useConfirm()
+  const ask = useAsk()
   const branchParam = useBranchParam()
   const [status, setStatus] = useState<AuditStatus | ''>('')
   const list = useListQuery([status])
@@ -115,6 +116,27 @@ export function AuditsTab({ onDone }: { onDone: () => void }) {
       toast.error('Could not complete audit', errorMessage(err))
     } finally {
       setCompleting(false)
+    }
+  }
+
+  const cancelAudit = async () => {
+    if (!detail.data) return
+    const reason = await ask({
+      title: `Cancel ${detail.data.audit_number}?`,
+      message: 'No stock is changed. Counts entered so far are kept for reference.',
+      label: 'Reason for cancelling',
+      minLength: 3,
+      confirmLabel: 'Cancel audit',
+      danger: true,
+    })
+    if (reason === null) return
+    try {
+      await inventoryService.cancelAudit(detail.data.id, reason.trim())
+      toast.success('Audit cancelled')
+      await audits.reload()
+      await detail.reload()
+    } catch (err) {
+      toast.error('Could not cancel audit', errorMessage(err))
     }
   }
 
@@ -279,6 +301,9 @@ export function AuditsTab({ onDone }: { onDone: () => void }) {
         footer={
           detail.data && detail.data.status !== 'completed' && detail.data.status !== 'cancelled' && can('inventory.update') ? (
             <>
+              <Button variant="ghost" onClick={() => void cancelAudit()} disabled={saving || completing}>
+                Cancel audit
+              </Button>
               <Button variant="outline" onClick={() => void saveCounts()} loading={saving} disabled={!dirtyItems.length}>
                 Save counts
               </Button>

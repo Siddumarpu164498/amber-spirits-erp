@@ -94,8 +94,8 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
   const [newName, setNewName] = useState('')
   const [newSize, setNewSize] = useState<string>('750')
   const [templateLoading, setTemplateLoading] = useState(false)
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const autoSeedStarted = useRef<string | null>(null)
+  // One pending save per line and field, so moving to the next cell never cancels the previous save.
+  const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
 
   const bandByGroupKey = useMemo(() => {
     const m = new Map<string, 'red' | 'blue'>()
@@ -146,30 +146,6 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
     return out
   }, [lines])
 
-  useEffect(() => {
-    if (!periodId || !editable || linesQuery.loading || lines.length > 0) return
-    const storeKey = `materials_awh_seeded_${periodId}`
-    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(storeKey)) return
-    if (autoSeedStarted.current === periodId) return
-    autoSeedStarted.current = periodId
-    let cancelled = false
-    ;(async () => {
-      setTemplateLoading(true)
-      try {
-        await seedAhwStockForPeriod(periodId)
-        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(storeKey, '1')
-        if (!cancelled) void linesQuery.reload()
-      } catch (err) {
-        toast.error('Could not load AHW template', errorMessage(err))
-      } finally {
-        if (!cancelled) setTemplateLoading(false)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [periodId, editable, lines.length, linesQuery, toast])
-
   const persist = useCallback(
     async (lineId: string, row: LineDraft, field: MaterialLineField) => {
       if (!editable) return
@@ -192,8 +168,14 @@ export function MaterialStockStatement({ periodId }: { periodId: string | null }
   const scheduleSave = useCallback(
     (lineId: string, row: LineDraft, field: MaterialLineField) => {
       if (!editable) return
-      if (saveTimer.current) clearTimeout(saveTimer.current)
-      saveTimer.current = setTimeout(() => void persist(lineId, row, field), 650)
+      const key = `${lineId}:${field}`
+      const timers = saveTimers.current
+      const pending = timers.get(key)
+      if (pending) clearTimeout(pending)
+      timers.set(key, setTimeout(() => {
+        timers.delete(key)
+        void persist(lineId, row, field)
+      }, 650))
     },
     [editable, persist],
   )
@@ -576,12 +558,7 @@ function EmptyStatementPreview() {
                         <td key={`ob${i}`} className={`${EXCEL_BORDER} bg-zinc-50/50 dark:bg-zinc-800/30`} />
                       ))}
                       {idx === 0 ? (
-                        <td
-                          rowSpan={rowSpan}
-                          className={`${EXCEL_BORDER} align-middle text-center tabular-nums font-medium`}
-                        >
-                          {group.production_cases != null ? formatNumber(group.production_cases) : ''}
-                        </td>
+                        <td rowSpan={rowSpan} className={`${EXCEL_BORDER} align-middle`} />
                       ) : null}
                       {Array.from({ length: 10 }).map((_, i) => (
                         <td

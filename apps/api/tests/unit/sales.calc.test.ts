@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { calculateSale, type PricedProduct } from '../../src/modules/sales/sales.calc.js';
+import { calculateSale, mrpViolations, unitPriceWithTax, type PricedProduct } from '../../src/modules/sales/sales.calc.js';
 
 const product = (id: string, price: number, tax: number, inclusive: boolean, cost = 0): PricedProduct => ({
   id, name: id, selling_price: price, cost_price: cost, tax_rate: tax, tax_inclusive: inclusive,
@@ -43,5 +43,30 @@ describe('calculateSale', () => {
 
   it('rejects an unknown product', () => {
     assert.throws(() => calculateSale([{ productId: 'x', quantity: 1 }], new Map(), 0), /Unknown product/);
+  });
+});
+
+describe('MRP cap', () => {
+  const withMrp = (price: number, tax: number, inclusive: boolean, mrp: number | null): PricedProduct => ({
+    ...product('m', price, tax, inclusive), mrp,
+  });
+
+  it('adds GST to tax-exclusive prices before comparing with the MRP', () => {
+    assert.equal(unitPriceWithTax(withMrp(100, 18, false, 110)), 118);
+    assert.deepEqual(mrpViolations([withMrp(100, 18, false, 110)]).map((v) => [v.price, v.mrp]), [[118, 110]]);
+  });
+
+  it('accepts a tax-inclusive price at exactly the MRP', () => {
+    assert.equal(mrpViolations([withMrp(520, 18, true, 520)]).length, 0);
+  });
+
+  it('accepts a tax-exclusive price whose GST-inclusive value is within the MRP (paise rounding)', () => {
+    // 84.75 + 18% = 100.005 → 100.01 at paise precision, so an MRP of 100.01 is respected and 100.00 is not.
+    assert.equal(mrpViolations([withMrp(84.75, 18, false, 100.01)]).length, 0);
+    assert.equal(mrpViolations([withMrp(84.75, 18, false, 100)]).length, 1);
+  });
+
+  it('ignores products without an MRP', () => {
+    assert.equal(mrpViolations([withMrp(999, 28, false, null), withMrp(999, 28, false, 0)]).length, 0);
   });
 });

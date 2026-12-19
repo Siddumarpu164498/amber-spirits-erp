@@ -290,8 +290,8 @@ function DashboardContent({
         {(loading || data?.inventory) && (
           <KpiLink to="/inventory">
             <StatCard
-              label="Stock value"
-              value={formatCurrency(data?.inventory?.stock_value)}
+              label={data?.inventory && data.inventory.stock_value === null ? 'Stock value (selling price)' : 'Stock value'}
+              value={formatCurrency(data?.inventory?.stock_value ?? data?.inventory?.retail_value)}
               hint={`${formatNumber(data?.inventory?.total_units)} units on hand`}
               icon={<Boxes />}
               accent="sky"
@@ -346,7 +346,7 @@ function DashboardContent({
       {(loading || data?.series) && (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <Card className="xl:col-span-2">
-            <CardHeader title="Sales & profit trend" description={rangeLabel} />
+            <CardHeader title="Sales trend" description={rangeLabel} />
             <div className="h-[300px] px-2 pt-4 pb-4 sm:px-4">
               {loading ? <Skeleton className="h-full w-full rounded-xl" /> : <SeriesChart data={data?.series ?? []} bucket={data?.bucket ?? 'day'} />}
             </div>

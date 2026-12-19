@@ -38,6 +38,7 @@ export const stocksService = {
 
   purchaseOrders: (params: Params = {}) => get<PurchaseOrder[]>('/stocks/purchase-orders', params),
   createPurchaseOrder: (body: PurchaseOrderInput) => send<PurchaseOrder>('post', '/stocks/purchase-orders', body),
+  updatePurchaseOrder: (id: string, body: PurchaseOrderInput) => send<PurchaseOrder>('put', `/stocks/purchase-orders/${id}`, body),
   setPoStatus: (id: string, status: PoStatus) =>
     send<PurchaseOrder>('patch', `/stocks/purchase-orders/${id}/status`, { status }),
 

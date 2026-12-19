@@ -6,7 +6,7 @@ import { fail, markDuplicate, num, str, usable, type Importer, type WorkRow } fr
 
 /**
  * Product catalogue (company-level master data). Mirrors POST /products: same columns and rules
- * (SKU/barcode format, selling price ≤ MRP, catalogue brand needs one of the standard bottle sizes and
+ * (SKU/barcode format, cost price ≤ selling price ≤ MRP, catalogue brand needs one of the standard bottle sizes and
  * one product per brand + size). When a branch is chosen the product is added to that branch's
  * catalogue (no stock — use the stock importer). Existing SKUs are only updated with confirmation.
  */
@@ -65,6 +65,7 @@ export const productsImporter: Importer = {
       if (sku && !SKU.test(sku)) fail(row, `SKU "${sku}" may only contain 2-40 letters, digits, dots, dashes or underscores`);
       if (barcode && !BARCODE.test(barcode)) fail(row, `Barcode "${barcode}" may only contain 4-40 letters, digits or hyphens`);
       if (name && name.length < 2) fail(row, 'Product name must be at least 2 characters');
+      if (name && !/\p{L}/u.test(name)) fail(row, 'Product name must contain letters');
       if (sku) {
         if (skuSeen.has(sku)) fail(row, `Same SKU as row ${skuSeen.get(sku)}`);
         else skuSeen.set(sku, row.rowNumber);
@@ -130,7 +131,9 @@ export const productsImporter: Importer = {
       const volume = num(row, 'volume_ml') ?? bySku?.volume_ml ?? null;
       const mrp = num(row, 'mrp') ?? bySku?.mrp ?? null;
       const selling = num(row, 'selling_price');
+      const cost = num(row, 'cost_price');
       if (selling != null && mrp != null && selling > mrp) fail(row, `Selling price ${selling} cannot exceed the MRP ${mrp}`);
+      if (selling != null && cost != null && cost > selling) fail(row, `Cost price ${cost} cannot exceed the selling price ${selling}`);
       const canonical = catalogueBrand(brand);
       if (canonical) {
         if (volume == null) fail(row, `Bottle size is required for brand ${canonical}`);

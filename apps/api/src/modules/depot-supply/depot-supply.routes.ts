@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction, type PoolClient } from '../../db/pool.js';
 import { env } from '../../config/env.js';
-import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
+import { assertBranchAccess, canAccessBranch, resolveBranchFilter } from '../../lib/branchScope.js';
 import { addDays, businessToday, resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import type { AuthContext } from '../../types/auth.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, optionalPersonName, optionalPhone, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
@@ -324,15 +325,16 @@ function normalizeItems(items: ItemInput[]) {
   });
 }
 
-async function assertReferences(client: PoolClient, header: HeaderInput, items?: ReturnType<typeof normalizeItems>) {
+async function assertReferences(client: PoolClient, auth: AuthContext, header: HeaderInput, items?: ReturnType<typeof normalizeItems>) {
   if (header.depot_id) {
     const depot = await queryOne<{ is_active: boolean }>(`select is_active from government_depots where id = $1`, [header.depot_id], client);
     if (!depot) throw badRequest('Depot not found', { depot_id: 'Select a depot' });
     if (!depot.is_active) throw badRequest('This depot is no longer active', { depot_id: 'Inactive depot' });
   }
   if (header.vehicle_id) {
-    const vehicle = await queryOne<{ status: string }>(`select status from vehicles where id = $1`, [header.vehicle_id], client);
-    if (!vehicle) throw badRequest('Vehicle not found', { vehicle_id: 'Select a vehicle' });
+    const vehicle = await queryOne<{ status: string; branch_id: string | null }>(`select status, branch_id from vehicles where id = $1`, [header.vehicle_id], client);
+    // Branch staff may only use their own branches' fleet (the same list GET /meta offers them).
+    if (!vehicle || (vehicle.branch_id && !canAccessBranch(auth, vehicle.branch_id))) throw badRequest('Vehicle not found', { vehicle_id: 'Select a vehicle' });
     if (vehicle.status === 'inactive') throw badRequest('This vehicle is inactive', { vehicle_id: 'Inactive vehicle' });
   }
   if (items) {
@@ -408,7 +410,7 @@ router.post('/', requirePermission('depot_supply.create'), async (req, res) => {
   const id = await withTransaction(async (client) => {
     const branch = await queryOne<{ status: string }>(`select status from branches where id = $1`, [body.branch_id], client);
     if (!branch || branch.status !== 'active') throw badRequest('The dispatching unit is not active', { branch_id: 'Inactive unit' });
-    await assertReferences(client, body, items);
+    await assertReferences(client, auth, body, items);
     const number = await nextDocumentNumber(client, body.branch_id, DISPATCH_DOC_TYPE);
     const vehicleNumber = await resolveVehicleNumber(client, body.vehicle_id, body.vehicle_number);
     const row = await queryOne<{ id: string }>(
@@ -474,7 +476,7 @@ router.patch('/:id', requirePermission('depot_supply.update'), async (req, res) 
     }
     Object.assign(merged, changes);
     assertHeaderDates(merged);
-    await assertReferences(client, changes as HeaderInput, items);
+    await assertReferences(client, auth, changes as HeaderInput, items);
 
     const keys = Object.keys(changes);
     if (keys.length) {
@@ -564,7 +566,7 @@ router.post('/:id/dispatch', requirePermission('depot_supply.update'), async (re
     if (next.permit_valid_until! < next.dispatch_date) {
       throw badRequest('The transport permit has expired for this dispatch date', { permit_valid_until: 'Permit expired' });
     }
-    await assertReferences(client, { vehicle_id: next.vehicle_id });
+    await assertReferences(client, auth, { vehicle_id: next.vehicle_id });
     const items = await queryOne<{ count: number; cases: number }>(
       `select count(*)::int as count, coalesce(sum(cases), 0)::int as cases from depot_dispatch_items where dispatch_id = $1`, [id], client,
     );

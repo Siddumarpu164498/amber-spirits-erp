@@ -56,8 +56,17 @@ router.put('/:id/permissions', requirePermission('roles.update'), async (req, re
   if (auth.user.role.code !== 'super_admin' && role.level >= auth.user.role.level) {
     throw forbidden('You cannot edit a role equal to or higher than your own');
   }
+  // Only newly granted permissions are checked: an Admin may still save a role that already holds
+  // a permission the Admin lacks (e.g. after the Super Admin granted it), but cannot add one.
+  const current = await query<{ code: string }>(
+    `select p.code from role_permissions rp join permissions p on p.id = rp.permission_id where rp.role_id = $1`,
+    [id],
+  );
+  const existing = new Set(current.map((row) => row.code));
   for (const code of unique) {
-    if (!hasPermission(auth, code)) throw forbidden(`You cannot grant "${code}" because you do not have it yourself`);
+    if (!existing.has(code) && !hasPermission(auth, code)) {
+      throw forbidden(`You cannot grant "${code}" because you do not have it yourself`);
+    }
   }
 
   await withTransaction(async (client) => {
@@ -73,7 +82,7 @@ router.put('/:id/permissions', requirePermission('roles.update'), async (req, re
     }
     await logActivity(req, {
       userId: auth.user.id, action: 'role.permissions_updated', entityType: 'role', entityId: id,
-      details: { role: role.code, count: unique.length },
+      details: { role: role.code, count: unique.length, added: unique.filter((code) => !existing.has(code)), removed: [...existing].filter((code) => !unique.includes(code)) },
     }, client);
   });
 

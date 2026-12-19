@@ -16,7 +16,6 @@ export async function seedAhwStockForPeriod(periodId: string) {
         opening_stock: line.opening_stock ?? null,
         received_qty: line.received_qty ?? null,
         total_qty: line.total_qty ?? null,
-        production_qty: group.production_cases ?? null,
         consumed_qty: line.consumed_qty ?? null,
         wastage_qty: line.wastage_qty ?? null,
         wastage_pct: line.wastage_pct ?? null,

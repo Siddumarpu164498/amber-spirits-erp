@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { env } from '../../config/env.js';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
 import { addDays, businessToday, resolveDateRange } from '../../lib/dates.js';
@@ -131,11 +132,31 @@ const markSchema = z.object({
   })).min(1, 'Mark at least one employee').max(500),
 });
 
+/** Calendar date (YYYY-MM-DD) of an instant in the business timezone. */
+const businessDateOf = (instant: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: env.BUSINESS_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+
 /** Bulk mark / correct attendance for a day. Existing rows are updated and the change is audited. */
 router.put('/mark', requirePermission('attendance.update'), async (req, res) => {
   const auth = getAuth(req);
   const body = parse(markSchema, req.body);
   if (body.date > businessToday()) throw badRequest('Attendance cannot be marked for a future date');
+  const ids = body.entries.map((entry) => entry.employee_id);
+  if (new Set(ids).size !== ids.length) throw badRequest('Each employee can only be marked once per day');
+  const nextDay = addDays(body.date, 1);
+  for (const entry of body.entries) {
+    const checkIn = entry.check_in ? new Date(entry.check_in) : null;
+    const checkOut = entry.check_out ? new Date(entry.check_out) : null;
+    // Check-in falls on the attendance day; check-out may run into the next morning (night shifts).
+    if (checkIn && businessDateOf(checkIn) !== body.date) throw badRequest(`Check-in must be on ${body.date}`, { check_in: 'Wrong day' });
+    if (checkOut && ![body.date, nextDay].includes(businessDateOf(checkOut))) {
+      throw badRequest(`Check-out must be on ${body.date} or the next morning`, { check_out: 'Wrong day' });
+    }
+    if ((checkIn && checkIn.getTime() > Date.now() + 5 * 60_000) || (checkOut && checkOut.getTime() > Date.now() + 5 * 60_000)) {
+      throw badRequest('Check-in and check-out cannot be in the future');
+    }
+    if (checkIn && checkOut && checkOut < checkIn) throw badRequest('Check-out cannot be before check-in');
+  }
   const result = await withTransaction(async (client) => {
     const employees = await query<{ id: string; branch_id: string; shift_id: string | null }>(
       `select id, branch_id, shift_id from employees where id = any($1)`, [body.entries.map((entry) => entry.employee_id)], client,
@@ -146,7 +167,6 @@ router.put('/mark', requirePermission('attendance.update'), async (req, res) => 
       const employee = byId.get(entry.employee_id);
       if (!employee) throw badRequest('One of the employees no longer exists');
       assertBranchAccess(auth, employee.branch_id);
-      if (entry.check_in && entry.check_out && entry.check_out < entry.check_in) throw badRequest('Check-out cannot be before check-in');
       const working = entry.status === 'present' || entry.status === 'half_day';
       await client.query(
         `insert into attendance (branch_id, employee_id, attendance_date, status, check_in, check_out, shift_id, notes, recorded_by)

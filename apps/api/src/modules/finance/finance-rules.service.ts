@@ -1,4 +1,5 @@
 import { query } from '../../db/pool.js';
+import { closingStock, wastagePercent } from './finance.calc.js';
 
 export const FINANCE_RULE_KEYS = [
   'closing_stock_formula',
@@ -70,8 +71,6 @@ export const RULE_MODES: Record<FinanceRuleKey, readonly string[]> = {
   cost_sheet_approval_policy: ['approve_and_lock', 'disabled'],
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 /**
  * Wastage % per the confirmed denominator rule. Returns undefined when the rule is off/manual
  * (keep what the user typed) and null when it cannot be computed (no denominator).
@@ -83,10 +82,21 @@ export function computeWastagePct(
   if (!isRuleEnabled(rule ?? undefined)) return undefined;
   const mode = rule!.value_json?.mode;
   if (mode !== 'consumption' && mode !== 'production') return undefined;
-  const denominator = Number(mode === 'consumption' ? line.consumed_qty : line.production_qty);
-  const wastage = Number(line.wastage_qty);
-  if (line.wastage_qty == null || !Number.isFinite(wastage) || !Number.isFinite(denominator) || denominator <= 0) return null;
-  return round2((wastage / denominator) * 100);
+  return wastagePercent(mode, line);
+}
+
+/**
+ * Closing stock per the confirmed formula rule. Returns undefined when the rule is manual/unconfirmed
+ * (keep what the user typed or imported) and null when there is not enough data to compute it.
+ */
+export function computeClosingStock(
+  rule: FinanceRuleRow | null | undefined,
+  line: Parameters<typeof closingStock>[1],
+): number | null | undefined {
+  if (!isRuleEnabled(rule ?? undefined)) return undefined;
+  const mode = rule!.value_json?.mode;
+  if (mode !== 'with_transfer' && mode !== 'without_transfer') return undefined;
+  return closingStock(mode, line);
 }
 
 /** Per-line notes shown next to a material line, reflecting which rules are active. */

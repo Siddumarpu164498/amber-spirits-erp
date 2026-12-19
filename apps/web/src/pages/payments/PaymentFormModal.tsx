@@ -76,6 +76,13 @@ export function PaymentFormModal({ open, defaultBranchId, onClose, onSaved }: Pr
     [docs.data, form.purchase_id],
   )
   const maxAmount = selectedSale?.balance ?? selectedPurchase?.balance ?? null
+  const selectedCustomer = (customers.data?.data ?? []).find((customer) => customer.id === form.customer_id) ?? null
+  // Without an invoice, money received from a customer is applied to their open invoices oldest first.
+  const selectedCustomerHint = selectedCustomer && !form.sale_id && form.direction === 'in'
+    ? selectedCustomer.outstanding > 0
+      ? `Outstanding ${formatCurrency(selectedCustomer.outstanding)} · applied to open invoices, oldest first`
+      : 'No outstanding invoices · recorded as an advance'
+    : undefined
 
   const set = <K extends keyof PaymentInput>(key: K, value: PaymentInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }))
@@ -239,7 +246,14 @@ export function PaymentFormModal({ open, defaultBranchId, onClose, onSaved }: Pr
               <option value="other">Other</option>
             </Select>
             {form.party_type === 'customer' && (
-              <Select label="Customer" value={form.customer_id ?? ''} error={errors.customer_id} onChange={(e) => set('customer_id', e.target.value || null)} wrapperClassName="sm:col-span-2">
+              <Select
+                label="Customer"
+                value={form.customer_id ?? ''}
+                error={errors.customer_id}
+                hint={selectedCustomerHint}
+                onChange={(e) => set('customer_id', e.target.value || null)}
+                wrapperClassName="sm:col-span-2"
+              >
                 <option value="">Select customer</option>
                 {(customers.data?.data ?? []).map((customer) => (
                   <option key={customer.id} value={customer.id}>{customer.full_name}{customer.phone ? ` · ${customer.phone}` : ''}</option>

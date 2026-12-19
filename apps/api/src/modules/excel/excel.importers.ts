@@ -58,6 +58,7 @@ async function resolveProducts(rows: WorkRow[]) {
     if (!sku && !barcode) { fail(row, 'SKU or Barcode is required'); continue; }
     const product = (sku && products.find((p) => p.sku.toUpperCase() === sku)) || (barcode && products.find((p) => p.barcode === barcode));
     if (!product) { fail(row, `No product found with ${sku ? `SKU "${sku}"` : `barcode "${barcode}"`}`); continue; }
+    if (!product.is_active) { fail(row, `Product ${product.sku} (${product.name}) is inactive`); continue; }
     row.meta.productId = product.id;
     row.meta.productName = product.name;
     row.meta.productTax = product.tax_rate;

@@ -24,7 +24,9 @@ export function FuelTab() {
   const { can } = useAuth()
   const toast = useToast()
   const confirm = useConfirm()
-  const canUpdate = can('vehicles.update') || can('vehicles.create')
+  const canUpdate = can('vehicles.update')
+  // Deleting a fill-up (and its pending expense) is for fleet managers only, as the API enforces.
+  const canDelete = can('vehicles.update') && can('vehicles.create')
   const [range, setRange] = useState<DateRangeValue>({ range: 'this_month' })
   const [vehicleId, setVehicleId] = useState('')
   const list = useListQuery([range.range, range.from, range.to, vehicleId])
@@ -104,7 +106,7 @@ export function FuelTab() {
       header: '',
       align: 'right',
       render: (row) =>
-        canUpdate ? (
+        canDelete && (!row.expense_status || row.expense_status === 'pending' || row.expense_status === 'rejected') ? (
           <button
             type="button"
             className="rounded-lg p-2 text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"

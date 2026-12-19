@@ -269,7 +269,7 @@ export function ageOn(birthDate: string, today: string) {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 }
 
-export const businessToday = () => new Date().toLocaleDateString('en-CA', { timeZone: env.BUSINESS_TIMEZONE });
+export { businessToday } from '../lib/dates.js';
 
 // ---------------------------------------------------------------------------
 // Branch timings: company-wide edits apply immediately, branch-level edits wait for approval

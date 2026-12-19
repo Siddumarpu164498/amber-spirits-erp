@@ -8,6 +8,7 @@ import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/vali
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import {
+  computeClosingStock,
   computeWastagePct,
   FINANCE_RULE_KEYS,
   getRule,
@@ -19,6 +20,8 @@ import {
 
 const router = Router();
 
+/** Stock quantities and money on a statement line are never negative (B Transfer may be signed). */
+const quantity = z.coerce.number().min(0, 'Cannot be negative').max(1e12).optional().nullable();
 
 const lineSchema = z.object({
   period_id: z.guid(),
@@ -27,21 +30,21 @@ const lineSchema = z.object({
   brand: nullableText(120),
   bottle_size_ml: z.coerce.number().int().min(0).max(10_000).optional().nullable(),
   uom: z.string().trim().max(40).default('Nos'),
-  opening_stock: z.coerce.number().optional().nullable(),
-  received_qty: z.coerce.number().optional().nullable(),
-  total_qty: z.coerce.number().optional().nullable(),
-  production_qty: z.coerce.number().optional().nullable(),
-  consumed_qty: z.coerce.number().optional().nullable(),
-  transfer_qty: z.coerce.number().optional().nullable(),
-  wastage_qty: z.coerce.number().optional().nullable(),
-  wastage_pct: z.coerce.number().optional().nullable(),
-  closing_stock: z.coerce.number().optional().nullable(),
-  rate: z.coerce.number().optional().nullable(),
-  basic_amount: z.coerce.number().optional().nullable(),
-  gst_pct: z.coerce.number().optional().nullable(),
-  gst_amount: z.coerce.number().optional().nullable(),
-  freight_amount: z.coerce.number().optional().nullable(),
-  total_amount: z.coerce.number().optional().nullable(),
+  opening_stock: quantity,
+  received_qty: quantity,
+  total_qty: quantity,
+  production_qty: quantity,
+  consumed_qty: quantity,
+  transfer_qty: z.coerce.number().min(-1e12).max(1e12).optional().nullable(),
+  wastage_qty: quantity,
+  wastage_pct: z.coerce.number().min(0, 'Cannot be negative').max(100_000).optional().nullable(),
+  closing_stock: quantity,
+  rate: quantity,
+  basic_amount: quantity,
+  gst_pct: z.coerce.number().min(0, 'Cannot be negative').max(100, 'At most 100%').optional().nullable(),
+  gst_amount: quantity,
+  freight_amount: quantity,
+  total_amount: quantity,
   supplier_name: nullableText(200),
   invoice_number: nullableText(120),
   invoice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
@@ -55,7 +58,7 @@ const periodSchema = z.object({
   period_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   period_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   statement_label: nullableText(255),
-});
+}).refine((v) => !v.period_start || v.period_start <= v.period_end, { path: ['period_end'], message: 'The period end must be on or after the start' });
 
 async function assertPeriodEditable(periodId: string) {
   const p = await queryOne<{ status: string }>(`select status from finance_material_stock_periods where id = $1`, [periodId]);
@@ -121,7 +124,7 @@ router.get('/periods', requirePermission('materials.view'), async (req, res) => 
   const filters = parse(
     paginationSchema.extend({
       unit_id: z.guid().optional(),
-      status: z.enum(['draft', 'final', 'locked', 'approved']).optional(),
+      status: z.enum(['draft', 'reviewed', 'approved', 'locked']).optional(),
       search: z.string().trim().max(120).optional(),
     }),
     req.query,
@@ -132,7 +135,7 @@ router.get('/periods', requirePermission('materials.view'), async (req, res) => 
     from: `from finance_material_stock_periods p
            left join units_branches ub on ub.id = p.unit_id
            left join branches b on b.id = p.branch_id
-           where ($1::text is null or p.statement_label like concat('%', $1, '%') or p.brand_section like concat('%', $1, '%'))
+           where ($1::text is null or p.statement_label ilike concat('%', $1, '%') or p.brand_section ilike concat('%', $1, '%'))
              and ($2::uuid is null or p.unit_id = $2)
              and ($3::text is null or p.status = $3)`,
     orderBy: 'p.period_end desc, p.created_at desc',
@@ -178,7 +181,7 @@ router.get('/lines', requirePermission('materials.view'), async (req, res) => {
            join finance_material_stock_periods p on p.id = l.period_id
            left join finance_material_categories c on c.id = l.category_id
            where ($1::uuid is null or l.period_id = $1)
-             and ($2::text is null or l.material_name like concat('%', $2, '%'))
+             and ($2::text is null or l.material_name ilike concat('%', $2, '%'))
              and ($3::uuid is null or l.category_id = $3)`,
     orderBy: 'l.row_ord asc, l.created_at desc',
     params: [filters.period_id ?? null, filters.search || null, filters.category_id ?? null],
@@ -199,6 +202,8 @@ router.post('/lines', requirePermission('materials.create'), async (req, res) =>
   // Confirmed rule: wastage % is calculated, not typed (wastage ÷ consumption or production × 100).
   const autoPct = computeWastagePct(wastageRule, body);
   if (autoPct !== undefined) body.wastage_pct = autoPct;
+  const autoClosing = computeClosingStock(closingRule, body);
+  if (autoClosing !== undefined) body.closing_stock = autoClosing;
 
   const id = randomUUID();
   const maxOrd = await queryOne<{ n: number }>(
@@ -271,24 +276,30 @@ router.patch('/lines/:id', requirePermission('materials.update'), async (req, re
   }
   if (!sets.length) throw badRequest('No changes');
 
-  // Recalculate wastage % when any of its inputs change and the rule is confirmed.
+  // Recalculate wastage % and closing stock when any of their inputs change and the rule is confirmed.
   const wastageRule = await getRule('wastage_percent_denominator');
   const closingRule = await getRule('closing_stock_formula');
-  if (['wastage_qty', 'consumed_qty', 'production_qty', 'wastage_pct'].some((key) => key in body)) {
-    const current = await queryOne<{ wastage_qty: number | null; consumed_qty: number | null; production_qty: number | null }>(
-      `select wastage_qty, consumed_qty, production_qty from finance_material_stock_lines where id = $1`,
+  const setComputed = (column: string, value: number | null) => {
+    const index = sets.findIndex((set) => set.startsWith(`${column} =`));
+    if (index >= 0) vals[index] = value;
+    else {
+      sets.push(`${column} = $${p++}`);
+      vals.push(value);
+    }
+  };
+  const wastageInputs = ['wastage_qty', 'consumed_qty', 'production_qty', 'wastage_pct'];
+  const closingInputs = ['opening_stock', 'received_qty', 'total_qty', 'consumed_qty', 'wastage_qty', 'transfer_qty', 'closing_stock'];
+  if ([...wastageInputs, ...closingInputs].some((key) => key in body)) {
+    const current = await queryOne<Record<string, number | null>>(
+      `select opening_stock, received_qty, total_qty, production_qty, consumed_qty, transfer_qty, wastage_qty
+         from finance_material_stock_lines where id = $1`,
       [id],
     );
     const merged = { ...current, ...body };
-    const autoPct = computeWastagePct(wastageRule, merged);
-    if (autoPct !== undefined) {
-      const index = sets.findIndex((set) => set.startsWith('wastage_pct ='));
-      if (index >= 0) vals[index] = autoPct;
-      else {
-        sets.push(`wastage_pct = $${p++}`);
-        vals.push(autoPct);
-      }
-    }
+    const autoPct = wastageInputs.some((key) => key in body) ? computeWastagePct(wastageRule, merged) : undefined;
+    if (autoPct !== undefined) setComputed('wastage_pct', autoPct);
+    const autoClosing = closingInputs.some((key) => key in body) ? computeClosingStock(closingRule, merged) : undefined;
+    if (autoClosing !== undefined) setComputed('closing_stock', autoClosing);
   }
 
   const warnings = lineCalcWarnings(closingRule, wastageRule);

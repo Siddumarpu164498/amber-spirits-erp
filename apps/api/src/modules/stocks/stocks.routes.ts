@@ -8,7 +8,7 @@ import { nullableText, parse, uuidParam } from '../../lib/validation.js';
 import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import {
-  COMPONENT_TYPES, CONTAINERS, PO_STATUSES, SIZE_CODES, SIZES, closingBalance, consumption, financialYear,
+  COMPONENT_TYPES, CONTAINERS, GSTIN_PATTERN, PO_STATUSES, SIZE_CODES, SIZES, closingBalance, consumption, financialYear,
   isLowStock, perCaseFor, planLine, purchaseOrderTotals, reorderQuantity,
 } from './stocks.calc.js';
 
@@ -24,6 +24,9 @@ const optionalId = z.preprocess((v) => (v === '' || v === 'all' ? undefined : v)
 const nullableId = z.preprocess((v) => (v === '' || v === undefined ? null : v), z.guid('Invalid identifier').nullable());
 const text = (label: string, max = 200) => z.string().trim().min(1, `${label} is required`).max(max);
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const pastDate = (label: string) => dateString.refine((value) => value <= businessToday(), `${label} cannot be in the future`);
+const named = (label: string, max = 200) => text(label, max).regex(/\p{L}/u, `${label} must contain letters`);
+const gstin = z.string().trim().toUpperCase().regex(GSTIN_PATTERN, 'Enter a valid 15-character GSTIN');
 
 async function nextPoNumber(client: PoolClient, date: string) {
   const fy = financialYear(date);
@@ -66,11 +69,11 @@ router.get('/meta', requirePermission('stocks.view'), async (_req, res) => {
 
 const unitSchema = z.object({
   branch_code: text('Branch code', 24).transform((v) => v.toUpperCase()),
-  unit_name: text('Unit name', 160),
-  sub_lease_name: text('Sub-lease name', 200),
+  unit_name: named('Unit name', 160),
+  sub_lease_name: named('Sub-lease name', 200),
   address: text('Address', 500),
   phone: nullableText(40),
-  gstin: text('GSTIN', 32).transform((v) => v.toUpperCase()),
+  gstin,
   is_active: z.boolean().optional(),
 });
 
@@ -99,7 +102,7 @@ router.put('/units/:id', requirePermission('stocks.update'), async (req, res) =>
 
 const brandSchema = z.object({
   brand_code: text('Brand code', 24).transform((v) => v.toUpperCase()),
-  name: text('Brand name', 160),
+  name: named('Brand name', 160),
   category: z.string().trim().min(1).max(60).default('Whisky'),
   is_active: z.boolean().optional(),
 });
@@ -126,9 +129,9 @@ router.put('/brands/:id', requirePermission('stocks.update'), async (req, res) =
 
 const supplierSchema = z.object({
   supplier_code: text('Supplier code', 40),
-  supplier_name: text('Supplier name', 200),
+  supplier_name: named('Supplier name', 200),
   address: text('Address', 500),
-  gstin: nullableText(40),
+  gstin: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), gstin.nullable().optional()),
   hsn_code: nullableText(30),
   payment_terms: z.string().trim().min(1).max(80).default('45days from invoice'),
   is_active: z.boolean().optional(),
@@ -191,6 +194,8 @@ router.get('/packaging', requirePermission('stocks.view'), async (req, res) => {
   res.json({ data: rows.map((r) => ({ ...r, is_low: isLowStock(r.material_type, r.closing_balance) })) });
 });
 
+const NEGATIVE_BALANCE = 'Utilised + wastage cannot exceed opening balance + receipts';
+
 const packagingSchema = z.object({
   unit_id: id,
   brand_id: id,
@@ -202,7 +207,7 @@ const packagingSchema = z.object({
   utilised: qty.default(0),
   wastage: qty.default(0),
   bottles_per_case: z.coerce.number().int().min(1).max(1000).optional(),
-});
+}).refine((row) => closingBalance(row) >= 0, { path: ['utilised'], message: NEGATIVE_BALANCE });
 
 const UPSERT_PACKAGING = `
   insert into stk_packaging (unit_id, brand_id, container_type, size_code, size_ml, material_type,
@@ -237,13 +242,22 @@ router.patch('/packaging/:id', requirePermission('stocks.update'), async (req, r
     z.object({ opening_balance: qty.optional(), receipts: qty.optional(), utilised: qty.optional(), wastage: qty.optional() }),
     req.body,
   );
-  const row = await queryOne(
-    `update stk_packaging set opening_balance = coalesce($2, opening_balance), receipts = coalesce($3, receipts),
-            utilised = coalesce($4, utilised), wastage = coalesce($5, wastage), updated_at = now()
-      where id = $1 returning id`,
-    [rowId, body.opening_balance ?? null, body.receipts ?? null, body.utilised ?? null, body.wastage ?? null],
-  );
-  if (!row) throw notFound('Packaging stock line not found');
+  await withTransaction(async (client) => {
+    const cur = await queryOne<{ opening_balance: number; receipts: number; utilised: number; wastage: number }>(
+      `select opening_balance, receipts, utilised, wastage from stk_packaging where id = $1 for update`, [rowId], client,
+    );
+    if (!cur) throw notFound('Packaging stock line not found');
+    const next = {
+      opening_balance: body.opening_balance ?? cur.opening_balance, receipts: body.receipts ?? cur.receipts,
+      utilised: body.utilised ?? cur.utilised, wastage: body.wastage ?? cur.wastage,
+    };
+    if (closingBalance(next) < 0) throw badRequest(NEGATIVE_BALANCE, { utilised: NEGATIVE_BALANCE });
+    await query(
+      `update stk_packaging set opening_balance = $2, receipts = $3, utilised = $4, wastage = $5, updated_at = now() where id = $1`,
+      [rowId, next.opening_balance, next.receipts, next.utilised, next.wastage],
+      client,
+    );
+  });
   await logActivity(req, { userId: getAuth(req).user.id, action: 'stocks.packaging.updated', entityType: 'stk_packaging', entityId: rowId, details: body });
   res.json({ data: await queryOne(`${PACKAGING_SELECT} where ps.id = $1`, [rowId]) });
 });
@@ -282,7 +296,7 @@ router.get('/raw-components', requirePermission('stocks.view'), async (_req, res
 
 const rawSchema = z.object({
   component_code: text('Component code', 40).transform((v) => v.toUpperCase()),
-  name: text('Name', 200),
+  name: named('Name', 200),
   component_type: z.enum(COMPONENT_TYPES),
   unit_measure: z.string().trim().min(1).max(20).default('Ltr'),
   unit_id: nullableId,
@@ -305,12 +319,21 @@ router.post('/raw-components', requirePermission('stocks.create'), async (req, r
 router.put('/raw-components/:id', requirePermission('stocks.update'), async (req, res) => {
   const rowId = parse(id, req.params.id);
   const body = parse(rawSchema, req.body);
-  const row = await queryOne(
-    `update stk_raw_components set component_code=$2, name=$3, component_type=$4, unit_measure=$5, unit_id=$6,
-            opening_balance=$7, reorder_level=$8, updated_at=now() where id=$1 returning id`,
-    [rowId, body.component_code, body.name, body.component_type, body.unit_measure, body.unit_id, body.opening_balance, body.reorder_level],
-  ).catch((e) => uniqueViolation(e, 'Component code already exists'));
-  if (!row) throw notFound('Raw component not found');
+  await withTransaction(async (client) => {
+    const cur = await queryOne<{ receipts: number; utilised: number; wastage: number }>(
+      `select receipts, utilised, wastage from stk_raw_components where id = $1 for update`, [rowId], client,
+    );
+    if (!cur) throw notFound('Raw component not found');
+    if (closingBalance({ ...cur, opening_balance: body.opening_balance }) < 0) {
+      throw badRequest('This opening balance would make the closing stock negative', { opening_balance: 'Too low for the recorded usage' });
+    }
+    await query(
+      `update stk_raw_components set component_code=$2, name=$3, component_type=$4, unit_measure=$5, unit_id=$6,
+              opening_balance=$7, reorder_level=$8, updated_at=now() where id=$1`,
+      [rowId, body.component_code, body.name, body.component_type, body.unit_measure, body.unit_id, body.opening_balance, body.reorder_level],
+      client,
+    ).catch((e) => uniqueViolation(e, 'Component code already exists'));
+  });
   await logActivity(req, { userId: getAuth(req).user.id, action: 'stocks.raw.updated', entityType: 'stk_raw_component', entityId: rowId });
   res.json({ data: await queryOne(`${RAW_SELECT} where rc.id = $1`, [rowId]) });
 });
@@ -438,26 +461,33 @@ async function insertPurchaseOrder(client: PoolClient, po: NewPo) {
     client,
   );
   const poId = row!.id;
-  for (const [index, item] of po.items.entries()) {
+  await insertPoItems(client, poId, po.items, t.lines);
+  return { id: poId, poNumber, net: t.net };
+}
+
+async function insertPoItems(client: PoolClient, poId: string, items: NewPo['items'], lineTotals: number[]) {
+  for (const [index, item] of items.entries()) {
     await query(
       `insert into stk_purchase_order_items (po_id, description, hsn_code, quantity, rate, total_amount, packaging_id) values ($1,$2,$3,$4,$5,$6,$7)`,
-      [poId, item.description, item.hsn_code ?? null, item.quantity, item.rate, t.lines[index], item.packaging_id ?? null],
+      [poId, item.description, item.hsn_code ?? null, item.quantity, item.rate, lineTotals[index], item.packaging_id ?? null],
       client,
     );
   }
-  return { id: poId, poNumber, net: t.net };
+}
+
+/** Sequential checks (a transaction client runs one query at a time). */
+async function assertActivePoParties(client: PoolClient, supplierId: string, unitId: string) {
+  const supplier = await queryOne<{ is_active: boolean }>(`select is_active from stk_suppliers where id = $1`, [supplierId], client);
+  const unit = await queryOne<{ is_active: boolean }>(`select is_active from stk_units where id = $1`, [unitId], client);
+  if (!supplier?.is_active) throw badRequest('Choose an active supplier', { supplier_id: 'Inactive or unknown supplier' });
+  if (!unit?.is_active) throw badRequest('Choose an active delivery unit', { unit_id: 'Inactive or unknown unit' });
 }
 
 router.post('/purchase-orders', requirePermission('stocks.create'), async (req, res) => {
   const auth = getAuth(req);
   const body = parse(poSchema, req.body);
   const created = await withTransaction(async (client) => {
-    const [supplier, unit] = await Promise.all([
-      queryOne(`select 1 from stk_suppliers where id = $1`, [body.supplier_id], client),
-      queryOne(`select 1 from stk_units where id = $1`, [body.unit_id], client),
-    ]);
-    if (!supplier) throw badRequest('Choose a valid supplier');
-    if (!unit) throw badRequest('Choose a valid delivery unit');
+    await assertActivePoParties(client, body.supplier_id, body.unit_id);
     const result = await insertPurchaseOrder(client, {
       supplierId: body.supplier_id, unitId: body.unit_id, poDate: body.po_date ?? businessToday(), subject: body.subject,
       referenceNo: body.reference_no ?? null, transport: body.transport, deliverySchedule: body.delivery_schedule,
@@ -469,6 +499,37 @@ router.post('/purchase-orders', requirePermission('stocks.create'), async (req, 
   });
   const [po] = await loadPurchaseOrders('where po.id = $1', [created.id]);
   res.status(201).json({ data: po });
+});
+
+/** Draft purchase orders (e.g. auto-PO drafts with indicative rates) can be corrected before they are issued. */
+router.put('/purchase-orders/:id', requirePermission('stocks.update'), async (req, res) => {
+  const auth = getAuth(req);
+  const poId = parse(id, req.params.id);
+  const body = parse(poSchema, req.body);
+  await withTransaction(async (client) => {
+    const po = await queryOne<{ status: string; po_number: string }>(`select status, po_number from stk_purchase_orders where id = $1 for update`, [poId], client);
+    if (!po) throw notFound('Purchase order not found');
+    if (po.status !== 'Draft') throw conflict(`Only draft purchase orders can be edited (${po.po_number} is ${po.status}).`);
+    await assertActivePoParties(client, body.supplier_id, body.unit_id);
+    const t = purchaseOrderTotals(body.items, body.gst_rate);
+    await query(
+      `update stk_purchase_orders set po_date = coalesce($2::date, po_date), supplier_id = $3, unit_id = $4, subject = $5, reference_no = $6,
+              transport = $7, delivery_schedule = $8, payment_terms = $9, freight = $10, gst_terms = $11, delivery_at = $12, gst_rate = $13,
+              subtotal = $14, gst_amount = $15, net_amount = $16, status = $17
+        where id = $1`,
+      [poId, body.po_date ?? null, body.supplier_id, body.unit_id, body.subject, body.reference_no ?? null, body.transport, body.delivery_schedule,
+        body.payment_terms, body.freight, body.gst_terms, body.delivery_at, body.gst_rate, t.subtotal, t.gst, t.net, body.status],
+      client,
+    );
+    await query(`delete from stk_purchase_order_items where po_id = $1`, [poId], client);
+    await insertPoItems(client, poId, body.items, t.lines);
+    await logActivity(req, {
+      userId: auth.user.id, action: 'stocks.po.updated', entityType: 'stk_purchase_order', entityId: poId,
+      details: { number: po.po_number, net: t.net, status: body.status },
+    }, client);
+  });
+  const [po] = await loadPurchaseOrders('where po.id = $1', [poId]);
+  res.json({ data: po });
 });
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -530,8 +591,8 @@ router.post('/production', requirePermission('stocks.create'), async (req, res) 
       brand_id: id,
       container_type: z.enum(CONTAINERS),
       size_code: z.enum(SIZE_CODES),
-      cases_produced: z.coerce.number().int().min(1, 'Enter at least 1 case').max(1_000_000),
-      prod_date: dateString.optional(),
+      cases_produced: z.coerce.number().int('Enter a whole number of cases').min(1, 'Enter at least 1 case').max(1_000_000),
+      prod_date: pastDate('Production date').optional(),
     }),
     req.body,
   );
@@ -588,15 +649,17 @@ router.get('/summary', requirePermission('stocks.view'), async (_req, res) => {
 });
 
 /**
- * Creates one purchase order per unit + supplier for every packaging line below its reorder threshold.
- * Lines already covered by an open (Draft/Issued) purchase order are skipped, so running the agent
- * twice never orders the same material twice.
+ * Creates one *draft* purchase order per unit + supplier for every packaging line below its reorder
+ * threshold, for a person to review rates and issue. Lines already covered by an open (Draft/Issued)
+ * purchase order are skipped, and runs are serialised with a transaction-scoped advisory lock, so
+ * running the agent twice (even concurrently) never orders the same material twice.
  */
 router.post('/agent/run', requirePermission('stocks.create'), async (req, res) => {
   const auth = getAuth(req);
   const result = await withTransaction(async (client) => {
+    await client.query(`select pg_advisory_xact_lock(hashtext('stocks.auto_po_agent'))`);
     const lines = await query<{ id: string; unit_id: string; branch_code: string; brand_name: string; container_type: string; size_ml: number; material_type: string; closing_balance: number }>(
-      `${PACKAGING_SELECT}`, [], client,
+      `${PACKAGING_SELECT} where u.is_active and b.is_active`, [], client,
     );
     const suppliers = await query<{ id: string; supplier_code: string; hsn_code: string | null; payment_terms: string }>(
       `select id, supplier_code, hsn_code, payment_terms from stk_suppliers where is_active order by supplier_name`, [], client,
@@ -621,13 +684,15 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
 
     const buckets = new Map<string, { unitId: string; branch: string; supplierId: string; hsn: string | null; terms: string; items: NewPo['items'] }>();
     let skippedCovered = 0;
+    // Lines whose preferred supplier is missing or inactive are reported, never sent to an arbitrary supplier.
+    const noSupplier: string[] = [];
     const indicative = new Set<string>();
     for (const row of lines) {
       if (!isLowStock(row.material_type, row.closing_balance)) continue;
       if (covered.has(row.id)) { skippedCovered += 1; continue; }
-      const planned = planLine(row, byCode, suppliers[0]);
+      const planned = planLine(row, byCode, undefined);
       const supplier = planned.supplier;
-      if (!supplier) continue;
+      if (!supplier) { noSupplier.push(`${row.branch_code} ${row.brand_name} ${row.size_ml}ml ${row.material_type}`); continue; }
       const rate = lastRates.get(row.id) ?? planned.rate;
       if (!lastRates.has(row.id)) indicative.add(`${row.unit_id}::${supplier.id}`);
       const key = `${row.unit_id}::${supplier.id}`;
@@ -648,14 +713,17 @@ router.post('/agent/run', requirePermission('stocks.create'), async (req, res) =
         supplierId: bucket.supplierId, unitId: bucket.unitId, poDate: businessToday(),
         subject: indicative.has(key) ? 'Auto-Replenishment Supply of Material - Reg (rates indicative: confirm before issuing)' : 'Auto-Replenishment Supply of Material - Reg',
         referenceNo: null, transport: 'By Road', deliverySchedule: 'Immediate', paymentTerms: bucket.terms, freight: 'Inclusive', gstTerms: 'Extra',
-        deliveryAt: 'Door Delivery', gstRate: 18, status: 'Issued', autoGenerated: true, userId: auth.user.id, items: bucket.items,
+        deliveryAt: 'Door Delivery', gstRate: 18, status: 'Draft', autoGenerated: true, userId: auth.user.id, items: bucket.items,
       });
       created.push({ po_number: po.poNumber, branch: bucket.branch, items: bucket.items.length, net_amount: po.net });
     }
-    await logActivity(req, { userId: auth.user.id, action: 'stocks.agent.run', details: { created: created.length, skipped_already_ordered: skippedCovered } }, client);
-    return { created, skippedCovered };
+    await logActivity(req, {
+      userId: auth.user.id, action: 'stocks.agent.run',
+      details: { created: created.length, skipped_already_ordered: skippedCovered, skipped_no_supplier: noSupplier.length },
+    }, client);
+    return { created, skippedCovered, noSupplier };
   });
-  res.json({ data: { created_pos: result.created, skipped_already_ordered: result.skippedCovered } });
+  res.json({ data: { created_pos: result.created, skipped_already_ordered: result.skippedCovered, skipped_no_supplier: result.noSupplier } });
 });
 
 export default router;

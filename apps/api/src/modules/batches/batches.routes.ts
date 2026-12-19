@@ -334,9 +334,13 @@ router.patch('/:id', requirePermission('batches.update'), async (req, res) => {
     }
 
     // QC fields via PATCH: a completed batch stays "passed"; failed / on hold always need remarks.
-    const qcStatus = body.qc_status ?? existing.qc_status;
-    const qcRemarks = body.qc_remarks !== undefined ? body.qc_remarks : existing.qc_remarks;
-    const qcChanged = body.qc_status !== undefined && body.qc_status !== existing.qc_status;
+    // Changing what was bottled after a QC decision voids that decision: QC goes back to pending.
+    const quantitiesChanged = (['size_code', 'bottles_per_case', 'cases_produced', 'loose_bottles', 'rejected_bottles', 'blend_reference', 'strength_percent'] as const)
+      .some((key) => changing.includes(key) && String(next[key] ?? '') !== String(existing[key] ?? ''));
+    const qcReset = quantitiesChanged && body.qc_status === undefined && existing.qc_status !== 'pending';
+    const qcStatus = qcReset ? 'pending' : body.qc_status ?? existing.qc_status;
+    const qcRemarks = qcReset ? null : body.qc_remarks !== undefined ? body.qc_remarks : existing.qc_remarks;
+    const qcChanged = qcReset || (body.qc_status !== undefined && body.qc_status !== existing.qc_status);
     if (existing.status === 'completed' && qcStatus !== 'passed') throw conflict('A completed batch must keep its passed QC status');
     if ((qcStatus === 'failed' || qcStatus === 'on_hold') && !qcRemarks) {
       throw badRequest('Give QC remarks', { qc_remarks: 'Required when QC is failed or on hold' });
@@ -352,12 +356,12 @@ router.patch('/:id', requirePermission('batches.update'), async (req, res) => {
       `update bottling_batches set batch_number=$2, unit_id=$3, brand_id=$4, size_code=$5, bottling_date=$6, line_name=$7, shift=$8,
               blend_reference=$9, strength_percent=$10, planned_cases=$11, bottles_per_case=$12, cases_produced=$13, loose_bottles=$14,
               rejected_bottles=$15, wastage_percent=$16, notes=$17, qc_status=$18, qc_remarks=$19,
-              qc_by = case when $20::boolean then $21::uuid else qc_by end,
-              qc_at = case when $20::boolean then now() else qc_at end
+              qc_by = case when $20::boolean then $21::uuid when $22::boolean then null else qc_by end,
+              qc_at = case when $20::boolean then now() when $22::boolean then null else qc_at end
         where id = $1`,
       [id, next.batch_number, next.unit_id, next.brand_id, next.size_code, next.bottling_date, next.line_name ?? null, next.shift ?? null,
         next.blend_reference ?? null, next.strength_percent ?? null, next.planned_cases ?? null, bottlesPerCase, casesProduced, loose,
-        rejected, wastage, next.notes ?? null, qcStatus, qcRemarks ?? null, qcChanged && qcStatus !== 'pending', auth.user.id],
+        rejected, wastage, next.notes ?? null, qcStatus, qcRemarks ?? null, qcChanged && qcStatus !== 'pending', auth.user.id, qcReset],
       client,
     );
 
@@ -365,7 +369,7 @@ router.patch('/:id', requirePermission('batches.update'), async (req, res) => {
     for (const key of changing) {
       if (existing[key] !== next[key]) details[key] = { from: existing[key], to: next[key] };
     }
-    if (qcChanged) details.qc_status = { from: existing.qc_status, to: qcStatus };
+    if (qcChanged) details.qc_status = { from: existing.qc_status, to: qcStatus, ...(qcReset ? { reason: 'production details changed' } : {}) };
     await logActivity(req, {
       userId: auth.user.id, action: 'batch.updated', entityType: 'bottling_batch', entityId: id, details,
     }, client);

@@ -212,7 +212,7 @@ export async function listRows(params: ListRowsParams) {
   };
 
   if (params.search?.trim()) {
-    pushFilter(null, `cast(r.cells as text) like $${p}`);
+    pushFilter(null, `cast(r.cells as text) ilike $${p}`);
     const term = `%${params.search.trim()}%`;
     filterValues.push(term);
     values.push(term);
@@ -286,14 +286,14 @@ export async function listRows(params: ListRowsParams) {
       } else if (col.data_type === 'date') {
         pushFilter(joinClause, `${alias}.v_date = $${p}`);
       } else {
-        pushFilter(joinClause, `${alias}.v_text like $${p}`);
+        pushFilter(joinClause, `${alias}.v_text ilike $${p}`);
       }
       const filterVal = col.data_type === 'date' ? val : `%${val}%`;
       filterValues.push(colId, filterVal);
       values.push(colId, filterVal);
       p += 1;
     } else {
-      pushFilter(null, `(r.cells->>($${p}::text)) like $${p + 1}`);
+      pushFilter(null, `(r.cells->>($${p}::text)) ilike $${p + 1}`);
       filterValues.push(col.col_key, `%${val}%`);
       values.push(col.col_key, `%${val}%`);
       p += 2;

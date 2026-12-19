@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, queryOne, withTransaction } from '../../db/pool.js';
 import { assertBranchAccess, resolveBranchFilter } from '../../lib/branchScope.js';
-import { resolveDateRange } from '../../lib/dates.js';
+import { businessToday, resolveDateRange } from '../../lib/dates.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { pagedQuery } from '../../lib/paging.js';
 import { nullableText, paginationSchema, parse, uuidParam } from '../../lib/validation.js';
@@ -10,24 +10,27 @@ import { getAuth, requirePermission } from '../../middleware/auth.js';
 import { logActivity } from '../../services/activity.service.js';
 import { notifyAdminsAndBranch } from '../../services/notification.service.js';
 import {
-  assertSupplierForBranch, calculatePurchase, createReceipt, insertPurchase, insertPurchaseLines, verifyReceipt,
+  assertPurchasableProducts, assertSupplierForBranch, calculatePurchase, createReceipt, insertPurchase, insertPurchaseLines, verifyReceipt,
 } from './purchases.service.js';
 
 const router = Router();
+
+const pastDate = (label: string, message: string) =>
+  z.iso.date(message).refine((value) => value <= businessToday(), `${label} cannot be in the future`);
 
 const lineSchema = z.object({
   product_id: z.guid(),
   quantity: z.coerce.number().int().positive('Quantity must be at least 1').max(1_000_000),
   unit_cost: z.coerce.number().min(0, 'Enter the purchase price').max(99_999_999),
   tax_rate: z.coerce.number().min(0).max(100).default(0),
-  discount_amount: z.coerce.number().min(0).default(0),
+  discount_amount: z.coerce.number().min(0).max(99_999_999).default(0),
 });
 
 const purchaseSchema = z.object({
   branch_id: z.guid('Select a branch'),
   supplier_id: z.guid('Select a supplier'),
   supplier_invoice: nullableText(80),
-  purchase_date: z.iso.date('Enter the purchase date'),
+  purchase_date: pastDate('Purchase date', 'Enter the purchase date'),
   expected_date: z.preprocess((v) => (v === '' ? null : v), z.iso.date().nullable().optional()),
   discount_amount: z.coerce.number().min(0).default(0),
   notes: nullableText(1000),
@@ -164,6 +167,7 @@ router.put('/:id', requirePermission('purchases.update'), async (req, res) => {
       throw conflict('Purchases can only be edited before any goods are received');
     }
     await assertSupplierForBranch(client, body.supplier_id, body.branch_id);
+    await assertPurchasableProducts(client, body.items);
     const totals = calculatePurchase(body.items, body.discount_amount);
     await client.query(`delete from purchase_items where purchase_id = $1`, [id]);
     await insertPurchaseLines(client, id, totals.lines);
@@ -223,7 +227,7 @@ router.delete('/:id', requirePermission('purchases.delete'), async (req, res) =>
 });
 
 const receiptSchema = z.object({
-  received_date: z.iso.date('Enter the delivery date'),
+  received_date: pastDate('Delivery date', 'Enter the delivery date'),
   notes: nullableText(500),
   items: z.array(z.object({ purchase_item_id: z.guid(), quantity: z.coerce.number().int().min(0).max(1_000_000) })).min(1),
 });
@@ -277,7 +281,13 @@ router.post('/receipts/:receiptId/reject', requirePermission('purchases.update')
   if (!owner) throw notFound('Goods receipt not found');
   assertBranchAccess(auth, owner.branch_id);
   if (owner.status !== 'pending') throw conflict(`This goods receipt is already ${owner.status}`);
-  await query(`update purchase_receipts set status = 'rejected', rejection_reason = $2, verified_by = $3, verified_at = now() where id = $1`, [receiptId, reason, auth.user.id]);
+  // Conditional update: a verification committed in the meantime must not be overwritten.
+  const rejected = await queryOne(
+    `update purchase_receipts set status = 'rejected', rejection_reason = $2, verified_by = $3, verified_at = now()
+      where id = $1 and status = 'pending' returning id`,
+    [receiptId, reason, auth.user.id],
+  );
+  if (!rejected) throw conflict('This goods receipt was just processed by someone else; refresh to see its status');
   await logActivity(req, {
     userId: auth.user.id, action: 'purchase.receipt_rejected', entityType: 'purchase', entityId: owner.purchase_id,
     branchId: owner.branch_id, details: { receipt: owner.receipt_number, reason },

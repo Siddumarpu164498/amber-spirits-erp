@@ -1,4 +1,4 @@
-import { Eye, Plus, Printer, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { FilterBar } from '@/components/data/Filters'
@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/context/AuthContext'
+import { useConfirm } from '@/context/ConfirmContext'
 import { useToast } from '@/context/ToastContext'
 import { useAsync } from '@/hooks/useAsync'
 import { errorMessage } from '@/lib/api'
@@ -21,9 +22,11 @@ const STATUS_TONE: Record<PoStatus, BadgeTone> = { Draft: 'neutral', Issued: 'in
 export function PurchaseOrdersTab({ meta, onChanged, refreshKey }: { meta: StocksMeta; onChanged: () => void; refreshKey: number }) {
   const { can } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const [status, setStatus] = useState<PoStatus | ''>('')
   const list = useAsync(() => stocksService.purchaseOrders({ status: status || undefined }), [status, refreshKey])
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<PurchaseOrder | null>(null)
   const [viewing, setViewing] = useState<PurchaseOrder | null>(null)
   const canCreate = can('stocks.create')
   const canUpdate = can('stocks.update')
@@ -34,8 +37,18 @@ export function PurchaseOrdersTab({ meta, onChanged, refreshKey }: { meta: Stock
   }
 
   const changeStatus = async (po: PurchaseOrder, next: PoStatus) => {
-    const msg = next === 'Received' ? `Mark ${po.po_number} as received? Linked packaging stock will be increased.` : `Mark ${po.po_number} as ${next}?`
-    if (!window.confirm(msg)) return
+    const ok = await confirm({
+      title: next === 'Cancelled' ? `Cancel ${po.po_number}?` : next === 'Issued' ? `Issue ${po.po_number}?` : `Mark ${po.po_number} as received?`,
+      message:
+        next === 'Received'
+          ? 'Linked packaging stock lines will be increased by the ordered quantities. This cannot be undone.'
+          : next === 'Cancelled'
+            ? 'The purchase order will be void and can no longer be issued or received.'
+            : 'Check the rates and quantities first: issued purchase orders can no longer be edited.',
+      confirmLabel: next === 'Cancelled' ? 'Cancel PO' : next === 'Issued' ? 'Issue' : 'Mark received',
+      danger: next === 'Cancelled',
+    })
+    if (!ok) return
     try {
       const updated = await stocksService.setPoStatus(po.id, next)
       toast.success(`${po.po_number} ${next.toLowerCase()}`)
@@ -70,6 +83,10 @@ export function PurchaseOrdersTab({ meta, onChanged, refreshKey }: { meta: Stock
         render: (r) => (
           <div className="flex flex-wrap justify-end gap-1">
             <Button size="sm" variant="ghost" aria-label="View purchase order" onClick={() => setViewing(r)}><Eye className="size-4" /></Button>
+            {canUpdate && r.status === 'Draft' && (
+              <Button size="sm" variant="ghost" aria-label="Edit draft purchase order" onClick={() => setEditing(r)}><Pencil className="size-4" /></Button>
+            )}
+            {canUpdate && r.status === 'Draft' && <Button size="sm" variant="outline" onClick={() => changeStatus(r, 'Issued')}>Issue</Button>}
             {canUpdate && r.status === 'Issued' && <Button size="sm" variant="outline" onClick={() => changeStatus(r, 'Received')}>Receive</Button>}
           </div>
         ),
@@ -101,30 +118,67 @@ export function PurchaseOrdersTab({ meta, onChanged, refreshKey }: { meta: Stock
         onRowClick={setViewing}
         empty={{ title: 'No purchase orders', description: 'Create one, or run the Auto-PO agent to order low stock.' }}
       />
-      <PoFormModal open={creating} meta={meta} onClose={() => setCreating(false)} onSaved={refresh} />
+      <PoFormModal
+        open={creating || !!editing}
+        editing={editing}
+        meta={meta}
+        onClose={() => {
+          setCreating(false)
+          setEditing(null)
+        }}
+        onSaved={refresh}
+      />
       <PoViewModal po={viewing} onClose={() => setViewing(null)} onStatus={canUpdate ? changeStatus : undefined} />
     </div>
   )
 }
 
-interface DraftItem { description: string; hsn_code: string; quantity: string; rate: string }
-const blankItem = (hsn = ''): DraftItem => ({ description: '', hsn_code: hsn, quantity: '1000', rate: '1.00' })
+interface DraftItem { description: string; hsn_code: string; quantity: string; rate: string; packaging_id: string | null }
+const blankItem = (hsn = ''): DraftItem => ({ description: '', hsn_code: hsn, quantity: '1000', rate: '1.00', packaging_id: null })
 
-function PoFormModal({ open, meta, onClose, onSaved }: { open: boolean; meta: StocksMeta; onClose: () => void; onSaved: () => Promise<void> }) {
+function PoFormModal({
+  open,
+  editing,
+  meta,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  editing: PurchaseOrder | null
+  meta: StocksMeta
+  onClose: () => void
+  onSaved: () => Promise<void>
+}) {
   const toast = useToast()
-  const initial = () => ({
-    supplier_id: '', unit_id: '', po_date: today(), subject: 'Supply of Material - Reg', reference_no: '', transport: 'By Road',
-    delivery_schedule: 'Immediate', payment_terms: '45days from invoice', freight: 'Inclusive', gst_terms: 'Extra', delivery_at: 'Door Delivery', gst_rate: '18',
-  })
+  const initial = () =>
+    editing
+      ? {
+          supplier_id: editing.supplier_id, unit_id: editing.unit_id, po_date: editing.po_date.slice(0, 10), subject: editing.subject,
+          reference_no: editing.reference_no ?? '', transport: editing.transport, delivery_schedule: editing.delivery_schedule,
+          payment_terms: editing.payment_terms, freight: editing.freight, gst_terms: editing.gst_terms, delivery_at: editing.delivery_at,
+          gst_rate: String(editing.gst_rate),
+        }
+      : {
+          supplier_id: '', unit_id: '', po_date: today(), subject: 'Supply of Material - Reg', reference_no: '', transport: 'By Road',
+          delivery_schedule: 'Immediate', payment_terms: '45days from invoice', freight: 'Inclusive', gst_terms: 'Extra', delivery_at: 'Door Delivery', gst_rate: '18',
+        }
   const [form, setForm] = useState(initial)
   const [items, setItems] = useState<DraftItem[]>([blankItem()])
   const [saving, setSaving] = useState(false)
   useEffect(() => {
     if (open) {
       setForm(initial())
-      setItems([blankItem()])
+      setItems(
+        editing
+          ? editing.items.map((it) => ({
+              description: it.description, hsn_code: it.hsn_code ?? '', quantity: String(it.quantity), rate: String(it.rate),
+              packaging_id: it.packaging_id ?? null,
+            }))
+          : [blankItem()],
+      )
     }
-  }, [open])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editing])
 
   const set = (key: keyof ReturnType<typeof initial>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const supplier = meta.suppliers.find((s) => s.id === form.supplier_id)
@@ -138,7 +192,7 @@ function PoFormModal({ open, meta, onClose, onSaved }: { open: boolean; meta: St
   const subtotal = items.reduce((sum, it) => sum + num(it.quantity) * num(it.rate), 0)
   const gst = (subtotal * num(form.gst_rate)) / 100
 
-  const save = async () => {
+  const save = async (status: 'Draft' | 'Issued') => {
     if (!form.supplier_id || !form.unit_id) {
       toast.error('Choose a supplier and a delivery unit')
       return
@@ -150,16 +204,20 @@ function PoFormModal({ open, meta, onClose, onSaved }: { open: boolean; meta: St
     }
     setSaving(true)
     try {
-      const po = await stocksService.createPurchaseOrder({
+      const body = {
         ...form,
         gst_rate: num(form.gst_rate),
-        items: clean.map((it) => ({ description: it.description.trim(), hsn_code: it.hsn_code.trim(), quantity: num(it.quantity), rate: num(it.rate) })),
-      })
-      toast.success('Purchase order issued', po.po_number)
+        status,
+        items: clean.map((it) => ({
+          description: it.description.trim(), hsn_code: it.hsn_code.trim(), quantity: num(it.quantity), rate: num(it.rate), packaging_id: it.packaging_id,
+        })),
+      }
+      const po = editing ? await stocksService.updatePurchaseOrder(editing.id, body) : await stocksService.createPurchaseOrder(body)
+      toast.success(status === 'Draft' ? 'Draft purchase order saved' : 'Purchase order issued', po.po_number)
       onClose()
       await onSaved()
     } catch (err) {
-      toast.error('Could not create purchase order', errorMessage(err))
+      toast.error('Could not save purchase order', errorMessage(err))
     } finally {
       setSaving(false)
     }
@@ -171,12 +229,13 @@ function PoFormModal({ open, meta, onClose, onSaved }: { open: boolean; meta: St
       onClose={onClose}
       locked={saving}
       size="xl"
-      title="New purchase order"
-      description="The PO number is generated automatically for the financial year."
+      title={editing ? `Edit ${editing.po_number}` : 'New purchase order'}
+      description={editing ? 'Draft purchase orders can be corrected until they are issued.' : 'The PO number is generated automatically for the financial year.'}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button onClick={save} loading={saving}>Issue purchase order</Button>
+          <Button variant="outline" onClick={() => void save('Draft')} disabled={saving}>Save as draft</Button>
+          <Button onClick={() => void save('Issued')} loading={saving}>Issue purchase order</Button>
         </>
       }
     >
