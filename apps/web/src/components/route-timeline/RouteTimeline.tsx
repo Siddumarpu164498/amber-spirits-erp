@@ -12,7 +12,6 @@ export type RouteTimelineProps = {
   defaultSource?: string
   defaultDestination?: string
   showInputs?: boolean
-  preferBackend?: boolean
   title?: string
   onRouteResolved?: (result: RouteTimelineResult) => void
   /** Hide the large empty-state area before a route is loaded (use when map is below). */
@@ -192,7 +191,6 @@ export function RouteTimeline({
   defaultSource = '',
   defaultDestination = '',
   showInputs = true,
-  preferBackend = true,
   title = 'Route timeline',
   onRouteResolved,
   hideEmptyPlaceholder = false,
@@ -213,7 +211,7 @@ export function RouteTimeline({
     setLoading(true)
     setError(null)
     try {
-      const data = await fetchRouteTimelineStops(s, d, { preferBackend })
+      const data = await fetchRouteTimelineStops(s, d)
       setResult(data)
       onRouteResolved?.(data)
     } catch (e) {
@@ -222,7 +220,7 @@ export function RouteTimeline({
     } finally {
       setLoading(false)
     }
-  }, [source, destination, preferBackend, onRouteResolved])
+  }, [source, destination, onRouteResolved])
 
   return (
     <section

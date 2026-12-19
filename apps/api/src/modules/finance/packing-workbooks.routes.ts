@@ -16,8 +16,8 @@ const saveSchema = z.object({
   sourceFilename: z.string().max(120).optional(),
 });
 
-function parseKey(raw: string): string {
-  const key = decodeURIComponent(raw);
+function parseKey(raw: string | string[]): string {
+  const key = decodeURIComponent(Array.isArray(raw) ? raw[0] ?? '' : raw);
   if (!KEY_RE.test(key)) throw badRequest('Invalid workbook key');
   return key;
 }

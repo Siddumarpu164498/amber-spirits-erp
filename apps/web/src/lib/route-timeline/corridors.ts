@@ -30,7 +30,7 @@ export function isHyderabadSrikakulamCorridor(source: string, destination: strin
   return (isHyd(a) && isSk(b)) || (isHyd(b) && isSk(a))
 }
 
-export function corridorStopsHyderabadSrikakulam(source: string, destination: string) {
+export function corridorStopsHyderabadSrikakulam(source: string, _destination: string) {
   const a = normPlace(source)
   return a.includes('hyderabad') ? HYDERABAD_SRIKAKULAM_STOPS : [...HYDERABAD_SRIKAKULAM_STOPS].reverse()
 }

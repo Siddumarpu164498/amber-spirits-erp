@@ -3,8 +3,6 @@ import {
   isHyderabadSrikakulamCorridor,
 } from '../data/corridors/hyderabad-srikakulam.js';
 import { snapPointToPolyline } from './route-timeline-polyline.js';
-import { fetchDrivingRoute } from './vehicle-tracking.service.js';
-
 export type RouteTimelineStopDto = {
   id: string;
   name: string;
@@ -272,52 +270,5 @@ export async function resolveRouteTimeline(
     };
   }
 
-  const driving = await fetchDrivingRoute(source, dest);
-  if (!driving) throw new Error('No driving route found between these locations.');
-
-  const totalM = driving.distance_m;
-  const durationS = driving.duration_s ?? 0;
-  const n = driving.points.length;
-  const mid = driving.points.slice(1, -1).filter((_, i, arr) => {
-    if (arr.length <= 12) return true;
-    const step = Math.ceil(arr.length / 12);
-    return i % step === 0;
-  });
-
-  const stops = [
-    {
-      id: 'src',
-      name: shorten(sourceLabel),
-      lat: source.lat,
-      lng: source.lng,
-      position: 0,
-      distance_km: 0,
-    },
-    ...mid.map((p, i) => ({
-      id: `via-${i}`,
-      name: `Waypoint ${i + 1}`,
-      lat: p.lat,
-      lng: p.lng,
-      position: n > 1 ? (i + 1) / n : 0.5,
-      distance_km: (totalM / 1000) * ((i + 1) / n),
-    })),
-    {
-      id: 'dst',
-      name: shorten(destLabel),
-      lat: dest.lat,
-      lng: dest.lng,
-      position: 1,
-      distance_km: totalM / 1000,
-    },
-  ];
-
-  return {
-    source_label: shorten(sourceLabel),
-    destination_label: shorten(destLabel),
-    total_distance_km: Math.round((totalM / 1000) * 10) / 10,
-    total_duration_min: durationS ? Math.round(durationS / 60) : null,
-    provider: driving.provider,
-    polyline: driving.points,
-    stops: enrichStopTimes(stops, durationS),
-  };
+  throw new Error('No driving route found between these locations. Try again in a moment.');
 }
