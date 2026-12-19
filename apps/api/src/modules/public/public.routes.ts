@@ -23,6 +23,7 @@ import {
   websiteVersion,
   type Compliance,
 } from '../../services/website.service.js';
+import { resolveRouteTimeline } from '../../services/route-timeline.service.js';
 
 const router = Router();
 
@@ -390,6 +391,20 @@ router.post('/enquiries', enquiryLimiter, async (req, res) => {
 
 router.get('/events', (_req, res) => {
   openStream(res);
+});
+
+const routeTimelineLimiter = limited(25, 60_000, 'Too many route lookups. Please wait a minute.');
+
+router.get('/route-timeline', routeTimelineLimiter, async (req, res) => {
+  const source = typeof req.query.source === 'string' ? req.query.source : '';
+  const destination = typeof req.query.destination === 'string' ? req.query.destination : '';
+  try {
+    const data = await resolveRouteTimeline(source, destination);
+    res.json({ data });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Could not build route timeline.';
+    throw new AppError(400, message, 'BAD_REQUEST');
+  }
 });
 
 export default router;

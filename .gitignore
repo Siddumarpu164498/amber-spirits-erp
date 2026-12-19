@@ -1,19 +1,26 @@
 # ---------------------------------------------------------------
 # Dependencies & build output
 # ---------------------------------------------------------------
+**/node_modules/
 node_modules/
+**/dist/
 dist/
 build/
 coverage/
-*.tsbuildinfo
+**/.turbo/
+**/*.tsbuildinfo
 
 # ---------------------------------------------------------------
 # Environment & secrets — never commit real values
 # ---------------------------------------------------------------
+**/.env
+**/.env.*
 .env
 .env.*
 !.env.example
 !.env.test.example
+**/.mysql-local-password
+**/.graph-api-key
 *.pem
 *.key
 .mysql-local-password
@@ -25,6 +32,7 @@ ops/users*.json
 # ---------------------------------------------------------------
 # Local data — databases, uploads, client source files
 # ---------------------------------------------------------------
+**/uploads/
 apps/api/.data/
 apps/api/pgdata/
 apps/api/uploads/
@@ -43,6 +51,7 @@ CREDENTIALS.md
 # ---------------------------------------------------------------
 # Logs, OS & editor files
 # ---------------------------------------------------------------
+**/*.log
 *.log
 npm-debug.log*
 .DS_Store
@@ -55,5 +64,5 @@ __pycache__/
 # Local scratch files
 .tmp-*
 
-# Internal test plans (contain credentials)
+# Internal test plans (may contain credentials)
 testing/
