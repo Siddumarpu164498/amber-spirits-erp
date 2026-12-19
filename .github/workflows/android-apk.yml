@@ -72,6 +72,19 @@ jobs:
             convert "$icons/icon-512.png" -resize ${legacy}x${legacy} "$dir/ic_launcher_round.png"
             convert "$icons/icon-maskable-512.png" -resize ${adaptive}x${adaptive} "$dir/ic_launcher_foreground.png"
           done
+      - name: Native tweaks (fit the web app exactly like Chrome; keyboard resizes the page)
+        run: |
+          set -e
+          dir=android/app/src/main/java/com/amberspirits/erp
+          cp native/android/MainActivity.java "$dir/MainActivity.java"
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'windowSoftInputMode' not in s:
+              s = s.replace('android:launchMode="singleTask"', 'android:launchMode="singleTask"\n            android:windowSoftInputMode="adjustResize"', 1)
+          open(p, 'w').write(s)
+          PY
+          grep -n "windowSoftInputMode" android/app/src/main/AndroidManifest.xml || echo "::warning::windowSoftInputMode not set (manifest layout changed)"
       - name: Light status-bar icons (the app is dark)
         run: |
           python3 - <<'PY'
