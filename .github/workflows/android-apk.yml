@@ -131,11 +131,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-latest
-          name: Amber ERP mobile app (latest)
+          name: Amber ERP apps (latest)
           make_latest: true
           files: ${{ runner.temp }}/amber-erp.apk
           body: |
             **Android:** download [amber-erp.apk](https://github.com/${{ github.repository }}/releases/latest/download/amber-erp.apk) on the phone, open it and allow "Install unknown apps".
-            The app opens ${{ env.APP_URL }}; website updates appear in the app automatically.
-
-            Build ${{ github.run_number }} from ${{ github.sha }} (${{ env.KEYSTORE_B64 != '' && 'release-signed' || 'debug-signed: uninstall the previous app before installing' }}).
+            **Mac:** download [Amber-ERP.dmg](https://github.com/${{ github.repository }}/releases/latest/download/Amber-ERP.dmg), open it and drag Amber ERP into Applications. If macOS says the developer can't be verified: right-click the app → Open (or System Settings → Privacy & Security → Open Anyway).
+            Both apps open the live ERP; website updates appear in them automatically.

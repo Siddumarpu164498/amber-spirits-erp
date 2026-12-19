@@ -1,0 +1,30 @@
+{
+  "name": "amber-erp-desktop",
+  "productName": "Amber ERP",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mac desktop app (Electron) that opens the deployed Amber Spirits ERP",
+  "main": "main.cjs",
+  "appUrl": "https://amber-spirits-web.onrender.com",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.amberspirits.erp.desktop",
+    "productName": "Amber ERP",
+    "files": ["main.cjs", "offline.html", "package.json"],
+    "directories": { "output": "dist" },
+    "mac": {
+      "category": "public.app-category.business",
+      "icon": "../web/public/icons/icon-512.png",
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "hardenedRuntime": true
+    },
+    "dmg": { "artifactName": "Amber-ERP.dmg", "title": "Amber ERP" }
+  }
+}
