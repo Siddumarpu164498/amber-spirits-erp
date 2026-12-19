@@ -2,6 +2,7 @@ import { Router } from 'express';
 import costSheetsRoutes from './cost-sheets.routes.js';
 import financeImportRoutes from './finance-import.routes.js';
 import materialsRoutes from './materials.routes.js';
+import packingWorkbooksRoutes from './packing-workbooks.routes.js';
 import { hasAtMostTwoDecimals } from './finance.calc.js';
 import { z } from 'zod';
 import { query, queryOne } from '../../db/pool.js';
@@ -21,6 +22,7 @@ const router = Router();
 router.use('/materials', materialsRoutes);
 router.use('/cost-sheets', costSheetsRoutes);
 router.use('/imports', financeImportRoutes);
+router.use('/packing-workbooks', packingWorkbooksRoutes);
 
 router.get('/summary', requirePermission('finance.view'), async (req, res) => {
   const auth = getAuth(req);

@@ -1,4 +1,4 @@
-import { Clock, Flag, Map as MapIcon, Navigation, Radio, RefreshCw, Route, Search, X } from 'lucide-react'
+﻿import { Clock, Flag, Map as MapIcon, Navigation, Radio, RefreshCw, Route, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Marker, Popup } from 'react-leaflet'
 import { humanize, toneFor } from '@/components/data/Stats'
@@ -17,6 +17,7 @@ import type { LiveVehicle, TripMapData } from '@/types/vehicles'
 import { directionsUrl, formatKm, formatMinutes, hasCoords, isStale, MAP_COLORS, point, routeProgress, vehicleDivIcon, type LatLng } from './mapHelpers'
 import { FlyTo, MapLegend, MapView, TripLayers } from './map/MapView'
 import { TripMapModal } from './map/TripMapModal'
+import { RouteTimeline } from '@/components/route-timeline'
 
 const REFRESH_MS = 30_000
 
@@ -116,7 +117,15 @@ export function LiveMapTab() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+    <div className="space-y-4">
+      <RouteTimeline
+        className="overflow-visible border-zinc-200/90 dark:border-white/10 dark:bg-zinc-900"
+        defaultSource="Hyderabad"
+        defaultDestination="Srikakulam"
+        hideEmptyPlaceholder
+        title="Route stops"
+      />
+      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
       <Card className="overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3 dark:border-white/5">
           <div>
@@ -280,6 +289,7 @@ export function LiveMapTab() {
       </Card>
 
       <TripMapModal tripId={openTrip} onClose={() => setOpenTrip(null)} canEditPlaces={canUpdate} onChanged={() => void reload()} />
+      </div>
     </div>
   )
 }

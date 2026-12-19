@@ -7,12 +7,11 @@ type Size = 'sm' | 'md' | 'lg' | 'icon'
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    // Brand gold button with black text, as on amberspiritsindia.com.
-    'bg-gradient-to-b from-wine-400 to-wine-500 font-semibold text-zinc-950 shadow-sm shadow-wine-900/20 hover:from-wine-300 hover:to-wine-400 focus-visible:ring-wine-500/30',
+    'btn-primary-action focus-visible:ring-wine-600/25 dark:text-white',
   secondary:
-    'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200 focus-visible:ring-zinc-500/30',
+    'btn-secondary-action shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 focus-visible:ring-zinc-500/20',
   outline:
-    'border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 focus-visible:ring-zinc-500/20',
+    'btn-secondary-action shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 focus-visible:ring-zinc-500/20',
   ghost:
     'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-100 focus-visible:ring-zinc-500/20',
   danger: 'bg-red-600 text-white hover:bg-red-500 shadow-sm shadow-red-900/20 focus-visible:ring-red-500/30',

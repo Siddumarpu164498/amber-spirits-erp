@@ -6,30 +6,31 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
 
-  /* Brand gold — Amber Spirits website (#D4AF37). Darker steps keep text readable on light backgrounds. */
-  --color-wine-50: #fbf7eb;
-  --color-wine-100: #f5ebcb;
-  --color-wine-200: #ebd796;
-  --color-wine-300: #e1c35f;
-  --color-wine-400: #dab648;
-  --color-wine-500: #d4af37;
-  --color-wine-600: #b08f2a;
-  --color-wine-700: #86691e;
-  --color-wine-800: #644e17;
-  --color-wine-900: #46370f;
-  --color-wine-950: #261d07;
+  --color-wine-50: #fdf2f5;
+  --color-wine-100: #fbe7ec;
+  --color-wine-200: #f6cfd9;
+  --color-wine-300: #eea7b9;
+  --color-wine-400: #e27592;
+  --color-wine-500: #d04b6f;
+  --color-wine-600: #b52f56;
+  --color-wine-700: #962246;
+  --color-wine-800: #7d1f3e;
+  --color-wine-900: #6a1d38;
+  --color-wine-950: #3c0b1c;
 
-  /* Hyderabad Blue — website secondary accent (#1E3A8A). */
-  --color-brand-blue-500: #2b4fb5;
-  --color-brand-blue-600: #1e3a8a;
-  --color-brand-blue-700: #172d6b;
+  /* Primary actions — match active sidebar nav (wine) */
+  --color-brand-600: #b52f56;
+  --color-brand-700: #962246;
+  --color-brand-800: #7d1f3e;
+  --color-brand-900: #6a1d38;
 
-  --color-gold-100: #f7efd6;
-  --color-gold-200: #efdfac;
-  --color-gold-300: #e5cb78;
-  --color-gold-400: #dbbb52;
-  --color-gold-500: #d4af37;
-  --color-gold-600: #b08f2a;
+  --color-gold-50: #fff9e6;
+  --color-gold-100: #f8f0dc;
+  --color-gold-200: #f1e1b8;
+  --color-gold-300: #e8cd8a;
+  --color-gold-400: #dcb55d;
+  --color-gold-500: #c99a35;
+  --color-gold-600: #a97b26;
 
   --animate-fade-in: fade-in 0.25s ease-out both;
   --animate-slide-up: slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -59,108 +60,6 @@
   }
 }
 
-
-/* ---------------------------------------------------------------------------
- * Accent themes. The brand scale (--color-wine-*, --color-gold-*) is re-pointed at runtime by
- * <html data-accent="...">; "amber" (Amber Spirits gold) is the default defined in @theme above.
- * Keep in sync with src/config/themes.ts.
- * ------------------------------------------------------------------------- */
-[data-accent="amber"] {
-  --color-wine-50: #fbf7eb;
-  --color-wine-100: #f5ebcb;
-  --color-wine-200: #ebd796;
-  --color-wine-300: #e1c35f;
-  --color-wine-400: #dab648;
-  --color-wine-500: #d4af37;
-  --color-wine-600: #b08f2a;
-  --color-wine-700: #86691e;
-  --color-wine-800: #644e17;
-  --color-wine-900: #46370f;
-  --color-wine-950: #261d07;
-  --color-gold-100: #f5ebcb;
-  --color-gold-200: #ebd796;
-  --color-gold-300: #e1c35f;
-  --color-gold-400: #dab648;
-  --color-gold-500: #d4af37;
-  --color-gold-600: #b08f2a;
-}
-[data-accent="purple"] {
-  --color-wine-50: #f5f3ff;
-  --color-wine-100: #ede9fe;
-  --color-wine-200: #ddd6fe;
-  --color-wine-300: #c4b5fd;
-  --color-wine-400: #a78bfa;
-  --color-wine-500: #8b5cf6;
-  --color-wine-600: #7c3aed;
-  --color-wine-700: #6d28d9;
-  --color-wine-800: #5b21b6;
-  --color-wine-900: #4c1d95;
-  --color-wine-950: #2e1065;
-  --color-gold-100: #ede9fe;
-  --color-gold-200: #ddd6fe;
-  --color-gold-300: #c4b5fd;
-  --color-gold-400: #a78bfa;
-  --color-gold-500: #8b5cf6;
-  --color-gold-600: #7c3aed;
-}
-[data-accent="emerald"] {
-  --color-wine-50: #ecfdf5;
-  --color-wine-100: #d1fae5;
-  --color-wine-200: #a7f3d0;
-  --color-wine-300: #6ee7b7;
-  --color-wine-400: #34d399;
-  --color-wine-500: #10b981;
-  --color-wine-600: #059669;
-  --color-wine-700: #047857;
-  --color-wine-800: #065f46;
-  --color-wine-900: #064e3b;
-  --color-wine-950: #022c22;
-  --color-gold-100: #d1fae5;
-  --color-gold-200: #a7f3d0;
-  --color-gold-300: #6ee7b7;
-  --color-gold-400: #34d399;
-  --color-gold-500: #10b981;
-  --color-gold-600: #059669;
-}
-[data-accent="blue"] {
-  --color-wine-50: #eff6ff;
-  --color-wine-100: #dbeafe;
-  --color-wine-200: #bfdbfe;
-  --color-wine-300: #93c5fd;
-  --color-wine-400: #60a5fa;
-  --color-wine-500: #3b82f6;
-  --color-wine-600: #2563eb;
-  --color-wine-700: #1d4ed8;
-  --color-wine-800: #1e40af;
-  --color-wine-900: #1e3a8a;
-  --color-wine-950: #172554;
-  --color-gold-100: #dbeafe;
-  --color-gold-200: #bfdbfe;
-  --color-gold-300: #93c5fd;
-  --color-gold-400: #60a5fa;
-  --color-gold-500: #3b82f6;
-  --color-gold-600: #2563eb;
-}
-[data-accent="ruby"] {
-  --color-wine-50: #fff1f2;
-  --color-wine-100: #ffe4e6;
-  --color-wine-200: #fecdd3;
-  --color-wine-300: #fda4af;
-  --color-wine-400: #fb7185;
-  --color-wine-500: #f43f5e;
-  --color-wine-600: #e11d48;
-  --color-wine-700: #be123c;
-  --color-wine-800: #9f1239;
-  --color-wine-900: #881337;
-  --color-wine-950: #4c0519;
-  --color-gold-100: #ffe4e6;
-  --color-gold-200: #fecdd3;
-  --color-gold-300: #fda4af;
-  --color-gold-400: #fb7185;
-  --color-gold-500: #f43f5e;
-  --color-gold-600: #e11d48;
-}
-
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
@@ -168,7 +67,7 @@
     overflow-x: clip;
   }
   body {
-    @apply bg-stone-50 text-zinc-800 dark:bg-[#0a0a0a] dark:text-zinc-200;
+    @apply bg-stone-50 text-zinc-800 dark:bg-[#0e0c0f] dark:text-zinc-200;
     overflow-x: clip;
     min-width: 0;
   }
@@ -186,13 +85,6 @@
 }
 
 @layer components {
-  /* Two-column tile grids on phones: let a lone last tile span the row instead of leaving a gap. */
-  @media (max-width: 639px) {
-    .grid.grid-cols-2 > :last-child:nth-child(odd) {
-      grid-column: span 2;
-    }
-  }
-
   .surface {
     @apply rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)] dark:border-white/[0.06] dark:bg-zinc-900/70;
   }
@@ -200,7 +92,7 @@
     @apply mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300;
   }
   .field {
-    @apply w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-zinc-900 shadow-sm transition
+    @apply w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 shadow-sm transition
       placeholder:text-zinc-400 focus:border-wine-500 focus:ring-4 focus:ring-wine-500/15 focus:outline-none
       disabled:cursor-not-allowed disabled:opacity-60
       dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-wine-400;
@@ -223,4 +115,46 @@
   .auth-panel .relative > span.pointer-events-none {
     @apply text-white/40;
   }
+
+  /* Site-wide primary actions — same gradient as active sidebar nav */
+  .btn-primary-action {
+    @apply bg-gradient-to-r from-wine-600/90 to-wine-700/70 text-white shadow-lg shadow-wine-950/30;
+  }
+  .btn-primary-action:hover:not(:disabled) {
+    @apply from-wine-600 to-wine-700/90 shadow-wine-950/40;
+  }
+  .btn-primary-action:active:not(:disabled) {
+    @apply from-wine-700 to-wine-800 shadow-md;
+  }
+  .btn-secondary-action {
+    @apply border border-slate-200 bg-white text-slate-700;
+  }
+  .btn-secondary-action:hover:not(:disabled) {
+    @apply bg-slate-50;
+  }
+
+  /* Packing workbook — AMBER SPIRITS title chip / calculated cells */
+  .workbook-gold-row {
+    @apply bg-gold-50/90;
+  }
+  .workbook-gold-chip {
+    @apply rounded-lg border border-gold-400 bg-gold-50 px-2 text-sm font-semibold uppercase tracking-wide text-slate-700;
+  }
+  .workbook-gold-field {
+    @apply rounded-lg border border-gold-300/70 bg-gold-50/80 text-slate-700;
+  }
+
+  /* Packing toolbar secondary actions — gold outline (matches title chips) */
+  .btn-gold-outline {
+    @apply border border-gold-400 bg-gold-50 text-slate-700 shadow-sm;
+  }
+  .btn-gold-outline:hover:not(:disabled) {
+    @apply border-gold-500 bg-gold-100;
+  }
+}
+
+/* Google Places Autocomplete dropdown above map overlays */
+.pac-container {
+  z-index: 10050 !important;
+  font-family: var(--font-sans);
 }

@@ -35,6 +35,11 @@ const SuppliersPage = lazy(() => import('@/pages/suppliers/SuppliersPage').then(
 const FinancePage = lazy(() => import('@/pages/finance/FinancePage').then((m) => ({ default: m.FinancePage })))
 const CostSheetPage = lazy(() => import('@/pages/finance/cost-sheet/CostSheetPage').then((m) => ({ default: m.CostSheetPage })))
 const MaterialsPage = lazy(() => import('@/pages/finance/materials/MaterialsPage').then((m) => ({ default: m.MaterialsPage })))
+const PackingMaterialStatementsPage = lazy(() =>
+  import('@/pages/finance/packing/PackingMaterialStatementsPage').then((m) => ({
+    default: m.PackingMaterialStatementsPage,
+  })),
+)
 const PaymentsPage = lazy(() => import('@/pages/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
 const ChequesPage = lazy(() => import('@/pages/cheques/ChequesPage').then((m) => ({ default: m.ChequesPage })))
 const ExpensesPage = lazy(() => import('@/pages/expenses/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
@@ -150,6 +155,10 @@ export default function App() {
                       <Route path="/finance" element={guarded('finance.view', <FinancePage />)} />
                       <Route path="/cost-sheet" element={guarded('cost_sheets.view', <CostSheetPage />)} />
                       <Route path="/materials" element={guarded('materials.view', <MaterialsPage />)} />
+                      <Route
+                        path="/packing-material-statements"
+                        element={guarded('materials.view', <PackingMaterialStatementsPage />)}
+                      />
                       <Route path="/payments" element={guarded('payments.view', <PaymentsPage />)} />
                       <Route path="/cheques" element={guarded('cheques.view', <ChequesPage />)} />
                       <Route path="/expenses" element={guarded('expenses.view', <ExpensesPage />)} />
