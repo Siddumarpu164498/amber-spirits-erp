@@ -67,22 +67,9 @@ export function statementShortDate(iso: string | null | undefined): string {
   return `${m[3]}.${m[2]}.${m[1].slice(2)}`
 }
 
-/** Excel uses opening balance “as on” one month before the statement period start when both are set. */
+/** Opening balance is "as on" the first day of the statement period (e.g. OB 01.04.26 for April). */
 export function openingBalanceHeaderDate(periodStart: string | null | undefined): string {
-  if (!periodStart) return 'OB'
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(periodStart)
-  if (!m) return `OB ${statementShortDate(periodStart)}`
-  const y = Number(m[1])
-  const mo = Number(m[2])
-  const day = m[3]
-  let py = y
-  let pm = mo - 1
-  if (pm < 1) {
-    pm = 12
-    py -= 1
-  }
-  const iso = `${py}-${String(pm).padStart(2, '0')}-${day}`
-  return `OB ${statementShortDate(iso)}`
+  return periodStart ? `OB ${statementShortDate(periodStart)}` : 'OB'
 }
 
 export function wastagePctDisplay(consumed: string, wastageQty: string, wastagePct: string, readOnly: boolean): string {

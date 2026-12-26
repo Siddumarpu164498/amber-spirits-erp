@@ -1,0 +1,91 @@
+name: Build Mac app
+
+# Builds the macOS desktop app (Electron window around the live ERP) as a universal .dmg
+# (Apple Silicon + Intel) and publishes it next to the Android APK on the "mobile-latest" release:
+#   https://github.com/<owner>/<repo>/releases/latest/download/Amber-ERP.dmg
+#
+# Without Apple secrets the app is ad-hoc signed: it works, but on first open macOS says the
+# developer can't be verified (open it via right-click → Open, or System Settings → Privacy &
+# Security → Open Anyway). With these secrets it is signed with a Developer ID and notarized by
+# Apple, and opens without any warning:
+#   MAC_CERT_P12_BASE64        base64 of the "Developer ID Application" certificate (.p12)
+#   MAC_CERT_PASSWORD          password of that .p12
+#   APPLE_ID                   Apple ID e-mail of the developer account
+#   APPLE_APP_SPECIFIC_PASSWORD app-specific password for that Apple ID (appleid.apple.com)
+#   APPLE_TEAM_ID              10-character Team ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Site the app opens (the deployed ERP)
+        default: https://amber-spirits-web.onrender.com
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - apps/desktop/**
+      - apps/web/public/icons/**
+      - .github/workflows/mac-app.yml
+
+permissions:
+  contents: write # publish the .dmg to the mobile-latest release
+
+concurrency:
+  group: mac-app
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app (.dmg)
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/desktop
+    env:
+      APP_URL: ${{ inputs.app_url || vars.MOBILE_APP_URL || 'https://amber-spirits-web.onrender.com' }}
+      CERT_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: App URL and version from the build number
+        run: |
+          node -e "const f='package.json',p=require('./'+f);p.appUrl=process.env.APP_URL;p.version='1.0.'+process.env.GITHUB_RUN_NUMBER;require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          grep -E '"(appUrl|version)"' package.json
+
+      - name: Build signed and notarized .dmg (Developer ID configured)
+        if: env.CERT_B64 != ''
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx electron-builder --mac --universal --publish never -c.mac.notarize=true
+
+      - name: Build ad-hoc signed .dmg (no Apple Developer ID yet)
+        if: env.CERT_B64 == ''
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --universal --publish never -c.mac.identity=-
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amber-erp-mac
+          path: apps/desktop/dist/Amber-ERP.dmg
+          if-no-files-found: error
+      - name: Publish to the mobile-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: Amber ERP apps (latest)
+          make_latest: true
+          files: apps/desktop/dist/Amber-ERP.dmg
+          body: |
+            **Android:** download [amber-erp.apk](https://github.com/${{ github.repository }}/releases/latest/download/amber-erp.apk) on the phone, open it and allow "Install unknown apps".
+            **Mac:** download [Amber-ERP.dmg](https://github.com/${{ github.repository }}/releases/latest/download/Amber-ERP.dmg), open it and drag Amber ERP into Applications. If macOS says the developer can't be verified: right-click the app → Open (or System Settings → Privacy & Security → Open Anyway).
+            Both apps open the live ERP; website updates appear in them automatically.

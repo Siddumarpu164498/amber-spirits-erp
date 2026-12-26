@@ -37,7 +37,7 @@ const lineSchema = z.object({
   consumed_qty: quantity,
   transfer_qty: z.coerce.number().min(-1e12).max(1e12).optional().nullable(),
   wastage_qty: quantity,
-  wastage_pct: z.coerce.number().min(0, 'Cannot be negative').max(100_000).optional().nullable(),
+  wastage_pct: z.coerce.number().min(0, 'Cannot be negative').max(9999.9999, 'Wastage % looks wrong (over 9,999%)').optional().nullable(),
   closing_stock: quantity,
   rate: quantity,
   basic_amount: quantity,

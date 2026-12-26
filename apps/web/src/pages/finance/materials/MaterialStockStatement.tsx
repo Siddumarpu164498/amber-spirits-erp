@@ -588,12 +588,11 @@ function statementHeaders(period: MaterialStockPeriod | null) {
   const start = statementShortDate(period.period_start)
   const end = statementShortDate(period.period_end)
   const customTitle = period.statement_label?.trim()
-  const titleLine =
-    customTitle && customTitle.toUpperCase().includes('AMBER')
-      ? customTitle.toUpperCase()
-      : `AMBER STOCK STATEMENT ${start} To ${end} S/L CONTI`
-  const whiskyLine = period.brand_section?.toUpperCase().includes('WHISKY')
-    ? period.brand_section
-    : 'AHW Whisky Stocks'
+  const unit = period.unit_name?.trim()
+  // Show the statement's own label (it names the unit, e.g. "S/L SSPL"); never assume a unit.
+  const titleLine = customTitle
+    ? customTitle.toUpperCase()
+    : `AMBER STOCK STATEMENT ${start} To ${end}${unit ? ` S/L ${unit.toUpperCase()}` : ''}`
+  const whiskyLine = period.brand_section?.trim() || 'AHW Whisky Stocks'
   return { titleLine, whiskyLine }
 }

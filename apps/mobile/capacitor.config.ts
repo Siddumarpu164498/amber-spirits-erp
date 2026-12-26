@@ -17,11 +17,14 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
+    // Never allow inspecting the app's WebView over USB (it would expose the signed-in session).
+    webContentsDebuggingEnabled: false,
     // Android 15+ draws apps edge-to-edge; this keeps the web page below the status bar and above the
     // navigation bar instead of sliding underneath them (which made headers overlap the clock/battery).
     adjustMarginsForEdgeToEdge: 'force',
   },
   ios: {
+    webContentsDebuggingEnabled: false,
     // Keep the page clear of the notch and home indicator, like Android's edge-to-edge margins.
     contentInset: 'always',
     backgroundColor: '#0a0a0a',
