@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { PageErrorBoundary } from '@/components/layout/PageErrorBoundary'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { GuestOnly, RequireAuth, RequirePermission } from '@/components/layout/Guards'
 import { Skeleton } from '@/components/ui/Feedback'
@@ -9,68 +10,71 @@ import { BranchProvider } from '@/context/BranchContext'
 import { ConfirmProvider } from '@/context/ConfirmContext'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { ToastProvider } from '@/context/ToastContext'
+import { lazyPage } from '@/lib/lazyPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ForceChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from '@/pages/auth/PasswordRecoveryPages'
 import { PortalSelectPage } from '@/pages/auth/PortalSelectPage'
 import { ModulePendingPage, NotFoundPage } from '@/pages/system/StatusPages'
 
-const DashboardPage = lazy(() => import('@/pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
-const BranchesPage = lazy(() => import('@/pages/branches/BranchesPage').then((m) => ({ default: m.BranchesPage })))
-const SalesPage = lazy(() => import('@/pages/sales/SalesPage').then((m) => ({ default: m.SalesPage })))
-const GovernmentPage = lazy(() => import('@/pages/government/GovernmentPage').then((m) => ({ default: m.GovernmentPage })))
-const DepotWiseOutletPage = lazy(() =>
+const DashboardPage = lazyPage(() => import('@/pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const BranchesPage = lazyPage(() => import('@/pages/branches/BranchesPage').then((m) => ({ default: m.BranchesPage })))
+const SalesPage = lazyPage(() => import('@/pages/sales/SalesPage').then((m) => ({ default: m.SalesPage })))
+const GovernmentPage = lazyPage(() => import('@/pages/government/GovernmentPage').then((m) => ({ default: m.GovernmentPage })))
+const DepotWiseOutletPage = lazyPage(() =>
   import('@/pages/depot-wise-outlet/DepotWiseOutletPage').then((m) => ({ default: m.DepotWiseOutletPage })),
 )
-const UnitsPage = lazy(() => import('@/pages/units/UnitsPage').then((m) => ({ default: m.UnitsPage })))
-const BatchesPage = lazy(() => import('@/pages/batches/BatchesPage').then((m) => ({ default: m.BatchesPage })))
-const DepotSupplyPage = lazy(() => import('@/pages/depot-supply/DepotSupplyPage').then((m) => ({ default: m.DepotSupplyPage })))
-const StocksPage = lazy(() => import('@/pages/stocks/StocksPage').then((m) => ({ default: m.StocksPage })))
-const SalesTargetsPage = lazy(() => import('@/pages/sales-targets/SalesTargetsPage').then((m) => ({ default: m.SalesTargetsPage })))
-const CompliancePage = lazy(() => import('@/pages/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })))
-const ProductsPage = lazy(() => import('@/pages/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
-const CategoriesPage = lazy(() => import('@/pages/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
-const InventoryPage = lazy(() => import('@/pages/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
-const PurchasesPage = lazy(() => import('@/pages/purchases/PurchasesPage').then((m) => ({ default: m.PurchasesPage })))
-const SuppliersPage = lazy(() => import('@/pages/suppliers/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
-const FinancePage = lazy(() => import('@/pages/finance/FinancePage').then((m) => ({ default: m.FinancePage })))
-const CostSheetPage = lazy(() => import('@/pages/finance/cost-sheet/CostSheetPage').then((m) => ({ default: m.CostSheetPage })))
-const MaterialsPage = lazy(() => import('@/pages/finance/materials/MaterialsPage').then((m) => ({ default: m.MaterialsPage })))
-const PackingMaterialStatementsPage = lazy(() =>
+const UnitsPage = lazyPage(() => import('@/pages/units/UnitsPage').then((m) => ({ default: m.UnitsPage })))
+const BatchesPage = lazyPage(() => import('@/pages/batches/BatchesPage').then((m) => ({ default: m.BatchesPage })))
+const DepotSupplyPage = lazyPage(() => import('@/pages/depot-supply/DepotSupplyPage').then((m) => ({ default: m.DepotSupplyPage })))
+const StocksPage = lazyPage(() => import('@/pages/stocks/StocksPage').then((m) => ({ default: m.StocksPage })))
+const SalesTargetsPage = lazyPage(() => import('@/pages/sales-targets/SalesTargetsPage').then((m) => ({ default: m.SalesTargetsPage })))
+const CompliancePage = lazyPage(() => import('@/pages/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })))
+const ProductsPage = lazyPage(() => import('@/pages/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
+const CategoriesPage = lazyPage(() => import('@/pages/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
+const InventoryPage = lazyPage(() => import('@/pages/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
+const PurchasesPage = lazyPage(() => import('@/pages/purchases/PurchasesPage').then((m) => ({ default: m.PurchasesPage })))
+const SuppliersPage = lazyPage(() => import('@/pages/suppliers/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
+const FinancePage = lazyPage(() => import('@/pages/finance/FinancePage').then((m) => ({ default: m.FinancePage })))
+const CostSheetPage = lazyPage(() => import('@/pages/finance/cost-sheet/CostSheetPage').then((m) => ({ default: m.CostSheetPage })))
+const MaterialsPage = lazyPage(() => import('@/pages/finance/materials/MaterialsPage').then((m) => ({ default: m.MaterialsPage })))
+const PackingMaterialStatementsPage = lazyPage(() =>
   import('@/pages/finance/packing/PackingMaterialStatementsPage').then((m) => ({
     default: m.PackingMaterialStatementsPage,
   })),
 )
-const PaymentsPage = lazy(() => import('@/pages/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
-const ChequesPage = lazy(() => import('@/pages/cheques/ChequesPage').then((m) => ({ default: m.ChequesPage })))
-const ExpensesPage = lazy(() => import('@/pages/expenses/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
-const ProfitLossPage = lazy(() => import('@/pages/profit-loss/ProfitLossPage').then((m) => ({ default: m.ProfitLossPage })))
-const EmployeesPage = lazy(() => import('@/pages/employees/EmployeesPage').then((m) => ({ default: m.EmployeesPage })))
-const AttendancePage = lazy(() => import('@/pages/attendance/AttendancePage').then((m) => ({ default: m.AttendancePage })))
-const VehiclesPage = lazy(() => import('@/pages/vehicles/VehiclesPage').then((m) => ({ default: m.VehiclesPage })))
-const ExcelPage = lazy(() => import('@/pages/excel/ExcelPage').then((m) => ({ default: m.ExcelPage })))
-const CommissionsPage = lazy(() => import('@/pages/commissions/CommissionsPage').then((m) => ({ default: m.CommissionsPage })))
-const CustomersPage = lazy(() => import('@/pages/customers/CustomersPage').then((m) => ({ default: m.CustomersPage })))
-const ReportsPage = lazy(() => import('@/pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
-const WebsitePage = lazy(() => import('@/pages/website/WebsitePage').then((m) => ({ default: m.WebsitePage })))
-const NotificationsPage = lazy(() => import('@/pages/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
-const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
-const SiteApp = lazy(() => import('@/site/SiteApp').then((m) => ({ default: m.SiteApp })))
+const PaymentsPage = lazyPage(() => import('@/pages/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
+const ChequesPage = lazyPage(() => import('@/pages/cheques/ChequesPage').then((m) => ({ default: m.ChequesPage })))
+const ExpensesPage = lazyPage(() => import('@/pages/expenses/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
+const ProfitLossPage = lazyPage(() => import('@/pages/profit-loss/ProfitLossPage').then((m) => ({ default: m.ProfitLossPage })))
+const EmployeesPage = lazyPage(() => import('@/pages/employees/EmployeesPage').then((m) => ({ default: m.EmployeesPage })))
+const AttendancePage = lazyPage(() => import('@/pages/attendance/AttendancePage').then((m) => ({ default: m.AttendancePage })))
+const VehiclesPage = lazyPage(() => import('@/pages/vehicles/VehiclesPage').then((m) => ({ default: m.VehiclesPage })))
+const ExcelPage = lazyPage(() => import('@/pages/excel/ExcelPage').then((m) => ({ default: m.ExcelPage })))
+const CommissionsPage = lazyPage(() => import('@/pages/commissions/CommissionsPage').then((m) => ({ default: m.CommissionsPage })))
+const CustomersPage = lazyPage(() => import('@/pages/customers/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const ReportsPage = lazyPage(() => import('@/pages/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const WebsitePage = lazyPage(() => import('@/pages/website/WebsitePage').then((m) => ({ default: m.WebsitePage })))
+const NotificationsPage = lazyPage(() => import('@/pages/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const SettingsPage = lazyPage(() => import('@/pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const SiteApp = lazyPage(() => import('@/site/SiteApp').then((m) => ({ default: m.SiteApp })))
 
 function PageLoader({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-6">
-          <Skeleton className="h-10 w-72" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
+    <PageErrorBoundary>
+      <Suspense
+        fallback={
+          <div className="space-y-6">
+            <Skeleton className="h-10 w-72" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
+            </div>
+            <Skeleton className="h-80 rounded-2xl" />
           </div>
-          <Skeleton className="h-80 rounded-2xl" />
-        </div>
-      }
-    >
-      {children}
-    </Suspense>
+        }
+      >
+        {children}
+      </Suspense>
+    </PageErrorBoundary>
   )
 }
 
