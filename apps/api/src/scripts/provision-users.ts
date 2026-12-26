@@ -12,7 +12,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { endPool, query, queryOne, withTransaction, type PoolClient } from '../db/pool.js';
+import { endPool, initDatabase, query, queryOne, withTransaction, type PoolClient } from '../db/pool.js';
 import { hashPassword } from '../lib/crypto.js';
 import { passwordSchema } from '../lib/validation.js';
 
@@ -109,6 +109,7 @@ async function main() {
   if (usernames.size !== data.users.length) throw new Error('Duplicate usernames in the users file.');
 
   console.info(`Provisioning ${data.users.length} user(s) from ${filePath}`);
+  await initDatabase();
   await withTransaction(async (client) => {
     const ids: string[] = [];
     for (const user of data.users) ids.push(await provision(client, user));

@@ -1,11 +1,15 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
-import { endPool } from './db/pool.js';
+import { runMigrations } from './db/migrate.js';
+import { endPool, initDatabase } from './db/pool.js';
 import { startAlertScanner, stopAlertScanner } from './services/alerts.service.js';
 import { checkMailConnection } from './services/mail.service.js';
 import { startWebsiteSync, stopWebsiteSync } from './services/website.service.js';
 
 const app = createApp();
+
+await initDatabase();
+await runMigrations();
 
 const server = app.listen(env.PORT, () => {
   console.info(`Amber Spirits API listening on port ${env.PORT} (${env.NODE_ENV})`);

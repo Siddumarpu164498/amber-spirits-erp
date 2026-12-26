@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/format'
 import Icon from './Icons'
-import { deleteSavedWorkbook, loadSavedWorkbook, saveWorkbook } from '../lib/packing-workbook.api'
+import { loadPackingWorkbookFromServer, persistPackingWorkbook } from '../lib/packing-workbook-storage'
 import {
   addSheetRow,
   applyCellEdit,
   cloneSheets,
   columnHeadings,
   createBlankWorkbook,
-  createEmptyForms,
   deleteSheetRow,
   displayValue,
   exportSheetCsv,
@@ -21,22 +20,10 @@ import {
   loadWorkbookFromUrl,
   parseWorkbook,
   rowMatches,
+  recalcWorkbook,
   SHEET_NAMES,
   visibleSize,
 } from '../lib/workbook'
-
-function storageRead(key) {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function storageWrite(key, payload) {
-  localStorage.setItem(key, JSON.stringify(payload))
-}
 
 function isNumericHeading(heading) {
   const text = heading.toUpperCase()
@@ -156,38 +143,30 @@ export default function WorkbookEditor({
       setLoading(true)
       try {
         const urls = sourceUrls?.length ? sourceUrls : [sourceUrl]
-        const loaded = createEmptyForms(await loadWorkbookFromSources(urls))
+        const template = await loadWorkbookFromSources(urls)
         if (cancelled) return
-        const clearId = '2026-12-11-uploaded'
-        if (localStorage.getItem('finance-cleared-uploads') !== clearId) {
-          Object.keys(localStorage)
-            .filter((key) => key.startsWith('finance-com'))
-            .forEach((key) => localStorage.removeItem(key))
-          localStorage.setItem('finance-cleared-uploads', clearId)
-          try {
-            await fetch(`/api/workbooks/${encodeURIComponent(`${storageKey}-empty`)}`, { method: 'DELETE' })
-          } catch {
-            // Saved files are also removed from disk when present.
-          }
-        }
-        const saveKeys = [`${storageKey}-empty`, ...legacyStorageKeys.map((key) => `${key}-empty`)]
         let saved = null
-        for (const saveKey of saveKeys) {
-          try {
-            saved = await loadSavedWorkbook(saveKey)
-          } catch {
-            saved = storageRead(saveKey)
-          }
-          if (saved?.sheets?.length) break
+        try {
+          saved = await loadPackingWorkbookFromServer(storageKey, legacyStorageKeys)
+        } catch {
           saved = null
         }
-        const initial = saved?.sheets?.length ? saved.sheets : loaded
-        setOriginal(cloneSheets(loaded))
+        const initial = saved?.sheets?.length ? saved.sheets : template
+        setOriginal(cloneSheets(template))
         setBaseline(cloneSheets(initial))
         setSheets(cloneSheets(initial))
         setSavedAt(saved?.savedAt || '')
+        setFileName(saved?.sourceFilename || '')
         setDirty(false)
-        notify(saved?.sheets?.length ? 'Saved records restored.' : 'Empty forms are ready for entry.')
+        if (saved?.sheets?.length) {
+          notify(
+            saved.loadedFromKey !== storageKey
+              ? 'Saved workbook restored (migrated from an older save key).'
+              : 'Saved workbook restored from the server.',
+          )
+        } else {
+          notify('Upload your Conti packing Excel (.xlsx) or enter data in the empty template.')
+        }
       } catch {
         if (cancelled) return
         const blank = createBlankWorkbook()
@@ -203,7 +182,7 @@ export default function WorkbookEditor({
     return () => {
       cancelled = true
     }
-  }, [sourceUrl, sourceUrls, storageKey, legacyStorageKeys])
+  }, [sourceUrl, sourceUrls, storageKey, legacyStorageKeys, title])
 
   const sheet = sheets.find((item) => item.name === active) || sheets[0]
   const size = sheet ? visibleSize(sheet) : { rows: 0, cols: 0 }
@@ -281,17 +260,22 @@ export default function WorkbookEditor({
     if (saveLock.current) return
     saveLock.current = true
     setBusy('save')
-    const stamp = new Date().toLocaleString()
-    const payload = { sheets, savedAt: stamp }
+    const stamp = new Date().toISOString()
+    const payload = {
+      sheets,
+      savedAt: stamp,
+      title,
+      sourceFilename: fileName || undefined,
+    }
     try {
-      await saveWorkbook(`${storageKey}-empty`, payload)
-      storageWrite(`${storageKey}-empty`, payload)
+      const { savedAt } = await persistPackingWorkbook(storageKey, payload)
       setBaseline(cloneSheets(sheets))
       setDirty(false)
-      setSavedAt(stamp)
-      notify('Changes saved.')
+      const label = new Date(savedAt).toLocaleString()
+      setSavedAt(label)
+      notify('Changes saved to the server.')
     } catch (error) {
-      notify(error.message || 'Save failed. Check that the save service is running.', 'error')
+      notify(error.message || 'Save failed. Run database migrations and ensure you are signed in to Finance.', 'error')
     } finally {
       setBusy('')
       saveLock.current = false
@@ -397,9 +381,11 @@ export default function WorkbookEditor({
   function confirmImport() {
     if (!preview) return
     const apply = () => {
-      setSheets(preview.sheets)
-      setBaseline(cloneSheets(preview.sheets))
+      const imported = recalcWorkbook(cloneSheets(preview.sheets))
+      setSheets(imported)
+      setBaseline(cloneSheets(imported))
       setDirty(true)
+      setFileName(preview.fileName)
       setActive(preview.sheets[0]?.name || SHEET_NAMES[0])
       setQuery('')
       setPreview(null)

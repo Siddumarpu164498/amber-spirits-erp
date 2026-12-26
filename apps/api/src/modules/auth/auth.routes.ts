@@ -35,6 +35,7 @@ const loginLimiter = rateLimit({
   limit: env.LOGIN_RATE_LIMIT_PER_15_MIN,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  skip: () => !isProduction,
   keyGenerator: (req) => {
     const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim().toLowerCase().slice(0, 254) : '';
     return `${ipKeyGenerator(req.ip ?? '')}|${identifier}`;

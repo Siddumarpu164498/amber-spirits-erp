@@ -7,14 +7,27 @@ export type PackingWorkbookPayload = {
   sourceFilename?: string
 }
 
-export async function loadSavedWorkbook(key: string): Promise<{ sheets: unknown[]; savedAt?: string } | null> {
+export async function loadSavedWorkbook(key: string): Promise<{
+  sheets: unknown[]
+  savedAt?: string
+  sourceFilename?: string
+  title?: string
+} | null> {
   try {
-    const response = await api.get<{ sheets: unknown[] | null; savedAt?: string | null }>(
-      `/finance/packing-workbooks/${encodeURIComponent(key)}`,
-    )
+    const response = await api.get<{
+      sheets: unknown[] | null
+      savedAt?: string | null
+      sourceFilename?: string | null
+      title?: string | null
+    }>(`/finance/packing-workbooks/${encodeURIComponent(key)}`)
     const data = response.data
     if (!data.sheets?.length) return null
-    return { sheets: data.sheets, savedAt: data.savedAt ?? undefined }
+    return {
+      sheets: data.sheets,
+      savedAt: data.savedAt ?? undefined,
+      sourceFilename: data.sourceFilename ?? undefined,
+      title: data.title ?? undefined,
+    }
   } catch (err: unknown) {
     const status = (err as { response?: { status?: number } })?.response?.status
     if (status === 404) return null

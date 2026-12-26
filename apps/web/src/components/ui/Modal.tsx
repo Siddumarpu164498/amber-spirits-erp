@@ -10,12 +10,12 @@ interface ModalProps {
   description?: string
   children: ReactNode
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
   /** Prevent closing via backdrop/Escape, e.g. while saving. */
   locked?: boolean
 }
 
-const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }
+const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', '2xl': 'max-w-6xl' }
 
 /** Open dialogs, innermost last: only the top one reacts to Escape and Tab (e.g. a confirm over a form). */
 const openStack: object[] = []

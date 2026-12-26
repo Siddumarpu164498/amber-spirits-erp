@@ -56,11 +56,20 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     return;
   }
 
+  const msg = error instanceof Error ? error.message : String(error);
+  const pgliteCorrupt =
+    !isProduction &&
+    (msg.includes('Aborted()') ||
+      msg.includes('version of attribute is not increasing') ||
+      msg.includes('PGlite failed to initialize properly'));
+
   console.error(error);
   res.status(500).json({
     error: {
-      code: 'INTERNAL_ERROR',
-      message: 'Something went wrong. Please try again.',
+      code: pgliteCorrupt ? 'DATABASE_CORRUPT' : 'INTERNAL_ERROR',
+      message: pgliteCorrupt
+        ? 'The local development database needs a reset. Stop the dev server, run npm run db:reset from the repo root, then start npm run dev again.'
+        : 'Something went wrong. Please try again.',
       details: isProduction ? undefined : String(error instanceof Error ? error.stack : error),
     },
   });

@@ -22,6 +22,7 @@
     "data:migrate-depot-spreadsheet": "tsx scripts/seed/migrate-depot-to-spreadsheet.ts",
     "test:e2e": "tsx tests/e2e/test-all-e2e.ts",
     "test:e2e:finance": "tsx tests/e2e/finance-phase0-e2e.ts",
+    "test:e2e:stock-working": "node tests/e2e/stock-working.e2e.mjs",
     "test:e2e:bulk-import": "tsx tests/e2e/e2e-bulk-import.ts",
     "test:smoke": "node tests/smoke/excel-import.smoke.mjs",
     "test:unit": "node scripts/run-unit-tests.mjs"

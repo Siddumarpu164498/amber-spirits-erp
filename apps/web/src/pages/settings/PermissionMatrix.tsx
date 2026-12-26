@@ -18,6 +18,7 @@ export const MODULE_LABELS: Record<string, string> = {
   suppliers: 'Suppliers',
   finance: 'Finance',
   materials: 'Finance — Materials',
+  stock_working: 'Finance — Stock Working (Conti, SSPL, AP)',
   cost_sheets: 'Finance — Cost sheets',
   payments: 'Payments',
   cheques: 'Cheques & Receipts',

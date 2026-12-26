@@ -59,6 +59,7 @@ export function emptySheet(name, rows = 12, cols = 8) {
   return {
     name,
     merges: [],
+    cols: [],
     grid: Array.from({ length: rows }, () => Array.from({ length: cols }, emptyCell)),
   }
 }
@@ -95,6 +96,7 @@ function sheetToGrid(worksheet, name) {
     name,
     grid,
     merges: worksheet['!merges'] || [],
+    cols: worksheet['!cols'] || [],
   }
 }
 

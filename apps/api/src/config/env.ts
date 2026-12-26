@@ -20,6 +20,10 @@ const optionalSecret = (minLength: number, name: string) =>
       message: `${name} must be at least ${minLength} characters when set`,
     });
 
+/** dotenv sets unset keys to "" — treat that like undefined so .optional() defaults apply. */
+const emptyAsUndefined = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema);
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -28,13 +32,15 @@ const schema = z
     CLIENT_ORIGIN: z.string().min(1).default('http://localhost:5173'),
     /** Express "trust proxy" hops — set to the number of reverse proxies in front of the API. */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
-    LOG_FORMAT: z.enum(['dev', 'combined', 'json']).optional(),
+    LOG_FORMAT: emptyAsUndefined(z.enum(['dev', 'combined', 'json']).optional()),
     /** Service API key (min 32 chars) sent as `X-API-Key`; acts as SERVICE_API_KEY_USER. Both unset = disabled. */
-    SERVICE_API_KEY: z.string().min(32, 'SERVICE_API_KEY must be at least 32 characters').optional(),
+    SERVICE_API_KEY: optionalSecret(32, 'SERVICE_API_KEY'),
     /** Email or username of the existing active user the service key acts as (its role limits what the key can do). */
-    SERVICE_API_KEY_USER: z.string().trim().min(1).optional(),
+    SERVICE_API_KEY_USER: emptyAsUndefined(z.string().trim().min(1).optional()),
     /** Swagger UI at /api/docs. Defaults to on outside production. */
-    ENABLE_API_DOCS: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+    ENABLE_API_DOCS: emptyAsUndefined(
+      z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+    ),
 
     // -- Database --------------------------------------------------------
     /** postgres://user:pass@host:5432/db. Required in production. Empty = embedded PGlite (development only). */

@@ -33,7 +33,7 @@ export const spreadsheetUpload = multer({
   limits: { fileSize: 15 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, callback) => {
     const extensionOk = /\.(xlsx|xls)$/i.test(file.originalname);
-    if (extensionOk && SPREADSHEET_TYPES.includes(file.mimetype)) callback(null, true);
+    if (extensionOk || SPREADSHEET_TYPES.includes(file.mimetype)) callback(null, true);
     else callback(reject('Upload an Excel file (.xlsx or .xls)'));
   },
 });

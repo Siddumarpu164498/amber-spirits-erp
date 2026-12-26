@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg, { type Pool as PgPool } from 'pg';
@@ -70,10 +71,27 @@ if (isExternalPostgres) {
   });
   pgPoolInstance.on('error', (error) => console.error('PostgreSQL pool error:', error));
 } else {
+  fs.mkdirSync(pgDataDir, { recursive: true });
   console.info('Using embedded development database at:', pgDataDir);
   pgliteInstance = new PGlite(pgDataDir, { parsers: pgliteParsers });
-  // PGlite runs statements in order on its single connection, so this applies before any other query.
-  void pgliteInstance.exec(`set time zone '${env.BUSINESS_TIMEZONE}'`);
+}
+
+/** Embedded engine must finish booting before any query (avoids racing login/migrate with set time zone). */
+let pgliteBoot: Promise<void> | null = null;
+
+export function initDatabase(): Promise<void> {
+  if (isExternalPostgres) return Promise.resolve();
+  if (!pgliteInstance) return Promise.reject(new Error('PGlite was not constructed'));
+  if (!pgliteBoot) {
+    pgliteBoot = pgliteInstance
+      .exec(`set time zone '${env.BUSINESS_TIMEZONE}'`)
+      .then(() => undefined)
+      .catch((error) => {
+        pgliteBoot = null;
+        throw error;
+      });
+  }
+  return pgliteBoot;
 }
 
 // Unified client interface
@@ -89,6 +107,10 @@ export async function rawQuery(
   rawParams: unknown[] = [],
 ): Promise<{ rows: QueryResultRow[]; rowCount: number }> {
   const target = client ?? pool;
+  // Never run session bootstrap on a transaction client — it deadlocks PGlite.
+  if (!isExternalPostgres && (target === pool || target === pgliteInstance)) {
+    await initDatabase();
+  }
   const res = await target.query(rawSql, rawParams);
   const rows = (res.rows ?? []) as QueryResultRow[];
   const rowCount = res.rowCount ?? res.affectedRows ?? rows.length;

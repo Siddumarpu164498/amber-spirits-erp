@@ -37,6 +37,17 @@ interface ErrorBody {
   error?: { code?: string; message?: string; details?: unknown }
 }
 
+function apiUnreachableError() {
+  if (!import.meta.env.DEV) {
+    return new ApiError(0, 'NETWORK_ERROR', 'The server is not responding. It may be starting up — please wait a moment and try again.')
+  }
+  return new ApiError(
+    0,
+    'NETWORK_ERROR',
+    'The API is not running on port 4000. Stop dev, then run npm run dev (or npm run dev:restart). If the API logs “PGlite failed to initialize”, run npm run db:reset once, then npm run dev again.',
+  )
+}
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ErrorBody>) => {
@@ -50,13 +61,10 @@ api.interceptors.response.use(
         return api.request(config)
       }
       if (!error.response) {
-        return Promise.reject(
-          new ApiError(
-            0,
-            'NETWORK_ERROR',
-            'The server is not responding. It may be starting up — please wait a moment and try again.',
-          ),
-        )
+        return Promise.reject(apiUnreachableError())
+      }
+      if (error.response.status === 502 || error.response.status === 503) {
+        return Promise.reject(apiUnreachableError())
       }
     }
     const { status, data } = error.response!
@@ -79,8 +87,11 @@ api.interceptors.response.use(
   },
 )
 
-export const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'Something went wrong'
+export const errorMessage = (error: unknown) => {
+  if (error instanceof ApiError) return error.message
+  if (error instanceof Error) return error.message
+  return 'Something went wrong'
+}
 
 /** Unwraps the `{ data }` envelope used by every API response. */
 export async function get<T>(url: string, params?: object): Promise<T> {

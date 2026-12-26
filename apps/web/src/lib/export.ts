@@ -57,6 +57,43 @@ export async function exportToPdf<T>(meta: ExportMeta, columns: ExportColumn<T>[
   doc.save(`${safeName(meta.filename)}.pdf`)
 }
 
+export function exportToCsv<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+  const escapeCell = (value: string) => {
+    if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`
+    return value
+  }
+  const lines = [
+    columns.map((column) => escapeCell(column.header)).join(','),
+    ...rows.map((row) => columns.map((column) => escapeCell(textValue(column, row))).join(',')),
+  ]
+  const blob = new Blob(['\uFEFF', lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${safeName(meta.filename)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Word-compatible export (HTML table saved as .doc — opens in Word and LibreOffice). */
+export function exportToWord<T>(meta: ExportMeta, columns: ExportColumn<T>[], rows: T[]) {
+  const head = columns.map((c) => `<th style="text-align:${c.align ?? 'left'}">${escapeHtml(c.header)}</th>`).join('')
+  const body = rows
+    .map((row) => `<tr>${columns.map((c) => `<td style="text-align:${c.align ?? 'left'}">${escapeHtml(textValue(c, row))}</td>`).join('')}</tr>`)
+    .join('')
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(meta.title)}</title></head><body>
+    <h1>${escapeHtml(meta.title)}</h1>
+    ${meta.subtitle ? `<p>${escapeHtml(meta.subtitle)}</p>` : ''}
+  <table border="1" cellspacing="0" cellpadding="4"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`
+  const blob = new Blob(['\uFEFF', html], { type: 'application/msword' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${safeName(meta.filename)}.doc`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
 

@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ALL_BRANCHES, useBranch } from '@/context/BranchContext'
 import { useDebounce } from './useDebounce'
+
+const ALL_BRANCHES_PARAM = {} as { branch_id?: string }
 
 /** `{ branch_id }` for the branch chosen in the header selector, or `{}` for all permitted branches. */
 export function useBranchParam() {
   const { selectedBranchId } = useBranch()
-  return selectedBranchId === ALL_BRANCHES ? {} : { branch_id: selectedBranchId }
+  return useMemo(
+    () => (selectedBranchId === ALL_BRANCHES ? ALL_BRANCHES_PARAM : { branch_id: selectedBranchId }),
+    [selectedBranchId],
+  )
 }
 
 /**
@@ -24,6 +29,12 @@ export function useListQuery(resetOn: unknown[] = [], pageSize = 20) {
     setPage(1)
   }, [debouncedSearch, branchKey, resetKey])
 
+  /** Stable reference — a fresh object every render retriggers useAsync in an infinite loop. */
+  const params = useMemo(
+    () => ({ page, pageSize, search: debouncedSearch || undefined, ...branch }),
+    [page, pageSize, debouncedSearch, branch],
+  )
+
   return {
     page,
     setPage,
@@ -33,6 +44,6 @@ export function useListQuery(resetOn: unknown[] = [], pageSize = 20) {
     debouncedSearch,
     branch,
     /** Common query parameters: page, pageSize, search, branch_id. */
-    params: { page, pageSize, search: debouncedSearch || undefined, ...branch },
+    params,
   }
 }

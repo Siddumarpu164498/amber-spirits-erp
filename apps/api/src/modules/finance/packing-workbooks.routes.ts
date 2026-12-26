@@ -27,18 +27,26 @@ router.get(
   requireAnyPermission('materials.view', 'finance.view'),
   async (req, res) => {
     const key = parseKey(req.params.key);
-    const row = await queryOne<{ sheets: unknown; saved_at: string | null; updated_at: string }>(
-      `select sheets, saved_at, updated_at from finance_packing_workbooks where workbook_key = $1`,
+    const row = await queryOne<{
+      sheets: unknown;
+      saved_at: string | null;
+      updated_at: string;
+      title: string | null;
+      source_filename: string | null;
+    }>(
+      `select sheets, saved_at, updated_at, title, source_filename from finance_packing_workbooks where workbook_key = $1`,
       [key],
     );
     if (!row) {
-      res.json({ sheets: null, savedAt: null, updatedAt: null });
+      res.json({ sheets: null, savedAt: null, updatedAt: null, title: null, sourceFilename: null });
       return;
     }
     res.json({
       sheets: typeof row.sheets === 'string' ? JSON.parse(row.sheets) : row.sheets,
       savedAt: row.saved_at,
       updatedAt: row.updated_at,
+      title: row.title,
+      sourceFilename: row.source_filename,
     });
   },
 );

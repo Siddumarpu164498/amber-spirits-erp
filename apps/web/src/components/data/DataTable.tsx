@@ -41,6 +41,8 @@ interface DataTableProps<T> {
   dense?: boolean
   /** Excel-style horizontal + vertical cell borders. */
   bordered?: boolean
+  /** Keep header row visible while scrolling a parent overflow container. */
+  stickyHeader?: boolean
 }
 
 const alignClass = (align: Column<unknown>['align']) =>
@@ -63,12 +65,13 @@ export function DataTable<T>({
   className,
   dense,
   bordered,
+  stickyHeader,
 }: DataTableProps<T>) {
   const cell = dense ? 'px-3 py-2' : 'px-4 py-3'
   const gridCell = bordered
     ? 'border border-zinc-300 dark:border-zinc-600'
     : undefined
-  const showSkeleton = loading && !rows?.length
+  const showSkeleton = loading && rows == null
 
   if (error && !rows?.length) {
     return <ErrorState message={errorMessage(error)} onRetry={onRetry} />
@@ -195,6 +198,7 @@ export function DataTable<T>({
                     className={cn(
                       cell,
                       gridCell,
+                      stickyHeader && 'sticky top-0 z-10 bg-sky-50 dark:bg-sky-950/90',
                       'text-xs font-semibold tracking-wide whitespace-nowrap text-zinc-500 uppercase dark:text-zinc-400',
                       bordered && 'text-zinc-700 dark:text-zinc-200',
                       alignClass(column.align),

@@ -146,7 +146,8 @@ export function createApp() {
       limit: env.API_RATE_LIMIT_PER_MINUTE,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
-      skip: (req) => req.path === '/public/events',
+      // Local dev (Vite HMR + list hooks) can burst; production keeps the limit.
+      skip: (req) => !isProduction || req.path === '/public/events',
       message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Please slow down.' } },
     }),
   );
