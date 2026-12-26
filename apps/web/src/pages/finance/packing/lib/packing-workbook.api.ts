@@ -21,6 +21,8 @@ export async function loadSavedWorkbook(key: string): Promise<{
       title?: string | null
     }>(`/finance/packing-workbooks/${encodeURIComponent(key)}`)
     const data = response.data
+    // Only an explicit empty answer means "nothing saved"; anything else (a proxy or error page) is a failure.
+    if (!data || typeof data !== 'object' || !('sheets' in data)) throw new Error('Unexpected reply while loading the saved workbook')
     if (!data.sheets?.length) return null
     return {
       sheets: data.sheets,

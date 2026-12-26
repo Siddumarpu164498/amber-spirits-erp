@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { ErrorState } from '@/components/ui/Feedback'
 import { cn } from '@/lib/format'
 import Icon from './Icons'
 import { loadPackingWorkbookFromServer, persistPackingWorkbook } from '../lib/packing-workbook-storage'
@@ -96,6 +97,8 @@ export default function WorkbookEditor({
   const [dirty, setDirty] = useState(false)
   const [savedAt, setSavedAt] = useState('')
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState(null)
   const [selected, setSelected] = useState({ r: 0, c: 0 })
@@ -141,48 +144,49 @@ export default function WorkbookEditor({
     let cancelled = false
     async function boot() {
       setLoading(true)
-      try {
-        const urls = sourceUrls?.length ? sourceUrls : [sourceUrl]
-        const template = await loadWorkbookFromSources(urls)
-        if (cancelled) return
-        let saved = null
-        try {
-          saved = await loadPackingWorkbookFromServer(storageKey, legacyStorageKeys)
-        } catch {
-          saved = null
-        }
-        const initial = saved?.sheets?.length ? saved.sheets : template
-        setOriginal(cloneSheets(template))
-        setBaseline(cloneSheets(initial))
-        setSheets(cloneSheets(initial))
-        setSavedAt(saved?.savedAt || '')
-        setFileName(saved?.sourceFilename || '')
-        setDirty(false)
-        if (saved?.sheets?.length) {
-          notify(
-            saved.loadedFromKey !== storageKey
-              ? 'Saved workbook restored (migrated from an older save key).'
-              : 'Saved workbook restored from the server.',
-          )
-        } else {
-          notify('Upload your Conti packing Excel (.xlsx) or enter data in the empty template.')
-        }
-      } catch {
-        if (cancelled) return
-        const blank = createBlankWorkbook()
-        setOriginal(cloneSheets(blank))
-        setBaseline(cloneSheets(blank))
-        setSheets(cloneSheets(blank))
-        notify('The source workbook could not be loaded. Upload an Excel file to continue.', 'error')
-      } finally {
-        if (!cancelled) setLoading(false)
+      setLoadFailed(false)
+      const urls = sourceUrls?.length ? sourceUrls : [sourceUrl]
+      const [templateResult, savedResult] = await Promise.allSettled([
+        loadWorkbookFromSources(urls),
+        loadPackingWorkbookFromServer(storageKey, legacyStorageKeys),
+      ])
+      if (cancelled) return
+      setLoading(false)
+      // Without knowing what is saved, showing an editable template would let Save overwrite it.
+      if (savedResult.status === 'rejected') {
+        setSheets([])
+        setLoadFailed(true)
+        return
+      }
+      const saved = savedResult.value
+      const template = templateResult.status === 'fulfilled' ? templateResult.value : createBlankWorkbook()
+      const initial = saved?.sheets?.length ? saved.sheets : template
+      setOriginal(cloneSheets(template))
+      setBaseline(cloneSheets(initial))
+      setSheets(cloneSheets(initial))
+      setSavedAt(saved?.savedAt || '')
+      setFileName(saved?.sourceFilename || '')
+      setDirty(false)
+      if (saved?.sheets?.length) {
+        notify(
+          saved.loadedFromKey !== storageKey
+            ? 'Saved workbook restored (migrated from an older save key).'
+            : 'Saved workbook restored from the server.',
+        )
+      } else if (templateResult.status === 'rejected') {
+        notify('The template could not be loaded. Upload an Excel file to continue.', 'error')
+      } else {
+        notify('Upload your Conti packing Excel (.xlsx) or enter data in the empty template.')
       }
     }
     boot()
     return () => {
       cancelled = true
     }
-  }, [sourceUrl, sourceUrls, storageKey, legacyStorageKeys, title])
+  }, [sourceUrl, sourceUrls, storageKey, legacyStorageKeys, title, loadAttempt])
+
+  /** Nothing may be edited, uploaded or saved until the saved workbook is known. */
+  const locked = loading || loadFailed
 
   const sheet = sheets.find((item) => item.name === active) || sheets[0]
   const size = sheet ? visibleSize(sheet) : { rows: 0, cols: 0 }
@@ -253,6 +257,7 @@ export default function WorkbookEditor({
   }
 
   async function handleSave() {
+    if (locked) return
     if (Object.keys(errors).length) {
       notify('Fix the highlighted fields before saving.', 'error')
       return
@@ -473,9 +478,9 @@ export default function WorkbookEditor({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${dirty ? 'border border-gold-400 bg-gold-50 text-slate-800' : 'bg-emerald-50 text-emerald-800'}`}>
-              {dirty ? 'Unsaved changes' : savedAt ? 'Saved' : 'Ready'}
+              {loadFailed ? 'Not loaded' : loading ? 'Loading…' : dirty ? 'Unsaved changes' : savedAt ? 'Saved' : 'Ready'}
             </span>
-            <span className="text-xs text-slate-500">{savedAt ? `Last saved ${savedAt}` : 'Not saved yet'}</span>
+            <span className="text-xs text-slate-500">{locked ? '' : savedAt ? `Last saved ${savedAt}` : 'Not saved yet'}</span>
           </div>
         </div>
       </div>
@@ -483,32 +488,32 @@ export default function WorkbookEditor({
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap gap-2">
-            <ToolbarButton title="Upload Excel (.xlsx)" primary onClick={() => fileRef.current?.click()} disabled={busy === 'upload'}>
+            <ToolbarButton title="Upload Excel (.xlsx)" primary onClick={() => fileRef.current?.click()} disabled={locked || busy === 'upload'}>
               <Icon name="upload" />
               {busy === 'upload' ? 'Uploading…' : 'Upload Excel (.xlsx)'}
             </ToolbarButton>
             <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleUpload} />
-            <ToolbarButton title="Export the current sheet to Excel" onClick={() => handleExport('sheet')} disabled={Boolean(busy)}>
+            <ToolbarButton title="Export the current sheet to Excel" onClick={() => handleExport('sheet')} disabled={locked || Boolean(busy)}>
               <Icon name="download" />
               {busy === 'sheet' ? 'Exporting…' : 'Export to Excel (.xlsx)'}
             </ToolbarButton>
-            <ToolbarButton title="Export the full workbook to Excel" onClick={() => handleExport('workbook')} disabled={Boolean(busy)}>
+            <ToolbarButton title="Export the full workbook to Excel" onClick={() => handleExport('workbook')} disabled={locked || Boolean(busy)}>
               <Icon name="sheet" />
               {busy === 'workbook' ? 'Exporting…' : 'Export workbook'}
             </ToolbarButton>
-            <ToolbarButton title="Export the current sheet as CSV" onClick={() => handleExport('csv')} disabled={Boolean(busy)}>
+            <ToolbarButton title="Export the current sheet as CSV" onClick={() => handleExport('csv')} disabled={locked || Boolean(busy)}>
               <Icon name="csv" />
               {busy === 'csv' ? 'Exporting…' : 'Export CSV'}
             </ToolbarButton>
-            <ToolbarButton title="Add a new row" onClick={handleAddRow}>
+            <ToolbarButton title="Add a new row" onClick={handleAddRow} disabled={locked}>
               <Icon name="plus" />
               Add New Row
             </ToolbarButton>
-            <ToolbarButton title="Save changes" primary onClick={handleSave} disabled={busy === 'save'}>
+            <ToolbarButton title="Save changes" primary onClick={handleSave} disabled={locked || busy === 'save'}>
               <Icon name="save" />
               {busy === 'save' ? 'Saving…' : 'Save Changes'}
             </ToolbarButton>
-            <ToolbarButton title="Reset or cancel unsaved changes" onClick={handleReset}>
+            <ToolbarButton title="Reset or cancel unsaved changes" onClick={handleReset} disabled={locked}>
               <Icon name="reset" />
               Reset / Cancel Changes
             </ToolbarButton>
@@ -590,7 +595,12 @@ export default function WorkbookEditor({
           />
         </div>
 
-        {loading || !sheet ? (
+        {loadFailed ? (
+          <ErrorState
+            message="The saved workbook could not be loaded, so editing is switched off to protect it. Check your connection and try again."
+            onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
+          />
+        ) : loading || !sheet ? (
           <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-16 text-center text-sm text-slate-500">
             Loading workbook…
           </div>
