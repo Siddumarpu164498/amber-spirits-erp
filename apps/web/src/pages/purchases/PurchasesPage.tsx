@@ -67,7 +67,7 @@ export function PurchasesPage() {
         supplier_id: supplierId || undefined,
         ...rangeParams(dateRange),
       }),
-    [listQuery.params, status, paymentStatus, supplierId, dateRange],
+    [listQuery.params, status, paymentStatus, supplierId, dateRange.range, dateRange.from, dateRange.to],
   )
 
   const [detail, setDetail] = useState<PurchaseDetail | null>(null)
